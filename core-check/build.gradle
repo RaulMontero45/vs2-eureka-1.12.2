@@ -1,0 +1,27 @@
+// Runs vs-core on its own, without Minecraft. Useful to tell core problems from port problems.
+plugins { id 'application' }
+
+def props = new Properties()
+file('../gradle.properties').withInputStream { props.load(it) }
+def vsCore = props.vs_core_version
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.valkyrienskies.org' } }
+        filter { includeGroupAndSubgroups 'org.valkyrienskies' }
+    }
+    mavenCentral()
+    maven { url = 'https://jitpack.io'; content { includeGroup 'com.github.Rubydesic' } }
+}
+
+sourceSets.main.java {
+    srcDir '../src/main/java'
+    include 'CoreCheck.java', 'io/github/raulmontero45/vs2port/core/**'
+}
+
+dependencies {
+    ['api', 'internal', 'util', 'impl'].each { implementation "org.valkyrienskies.core:$it:$vsCore" }
+    runtimeOnly 'org.apache.logging.log4j:log4j-core:2.17.1'
+}
+
+application { mainClass = 'CoreCheck' }
