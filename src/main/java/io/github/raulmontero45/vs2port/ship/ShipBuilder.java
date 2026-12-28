@@ -1,11 +1,14 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import io.github.raulmontero45.vs2port.CoreManager;
+import io.github.raulmontero45.vs2port.VS2Port;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -16,6 +19,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
@@ -36,7 +40,13 @@ public final class ShipBuilder {
     /** For chosen blocks. The place where a ship's blocks are kept is much larger. */
     public static final int MAX_LENGTH = 512;
 
+    /** The world whose blocks are being moved right now. */
+    private static World moving;
+
     private ShipBuilder() { }
+
+    /** Light waits until all blocks are in place. */
+    public static boolean isMoving(World world) { return moving == world; }
 
     /** Everything solid between the two corners, both included, becomes one ship. Returns null if there is nothing. */
     public static ServerShip build(VsiServerShipWorld ships, WorldServer world, BlockPos a, BlockPos b) {
@@ -79,6 +89,8 @@ public final class ShipBuilder {
         BlockPos offset = new BlockPos(home.x, home.y, home.z).subtract(middle);
         List<BlockPos> targets = new ArrayList<>();
         for (BlockPos pos : blocks) targets.add(pos.add(offset));
+        NewShips.markRecentlySpawned(world, ship.getId());
+        CoreManager.ships().newShips().pauseUpdates(world, blocks, targets);
         // Hold it until it is complete and in its place, like VS2
         ship.setStatic(true);
         move(world, blocks, targets, Rotation.NONE);
@@ -143,16 +155,30 @@ public final class ShipBuilder {
         }
 
         AABBdc box = ship.getWorldAABB();
-        move(world, blocks, targets, turn);
-        server.delete(ship);
-        // The blocks may have moved by half a block, into whoever stood there
         AxisAlignedBB around = new AxisAlignedBB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()).grow(2);
+        // Hold it, because without blocks it weighs nothing
+        ship.setStatic(true);
+        server.newShips().land(world, blocks, ship, around);
+        move(world, blocks, targets, turn);
+        // The core removes the empty ship by itself, so tell the players about the new blocks before it can
+        Set<ChunkPos> chunks = new LinkedHashSet<>();
+        for (BlockPos to : targets) chunks.add(new ChunkPos(to));
+        for (ChunkPos pos : chunks) {
+            PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(pos.x, pos.z);
+            if (entry != null) entry.update();
+        }
+        server.getDrivers().remove(ship.getId());
+        lift(world, around);
+        return blocks.size();
+    }
+
+    /** The blocks may have moved by half a block, into whoever stood there. */
+    static void lift(WorldServer world, AxisAlignedBB around) {
         for (Entity entity : world.getEntitiesWithinAABB(EntityLivingBase.class, around)) {
             double up = 0;
             while (up < 2 && !world.getCollisionBoxes(entity, entity.getEntityBoundingBox().offset(0, up, 0)).isEmpty()) up += 0.25;
             if (up > 0) entity.setPositionAndUpdate(entity.posX, entity.posY + up, entity.posZ);
         }
-        return blocks.size();
     }
 
     private static void move(WorldServer world, List<BlockPos> blocks, List<BlockPos> targets, Rotation turn) {
@@ -164,6 +190,8 @@ public final class ShipBuilder {
         // These two stop blocks from reacting to being moved: a torch would check its wall, a shulker box would drop itself
         world.captureBlockSnapshots = true;
         world.restoringBlockSnapshots = true;
+        long start = System.nanoTime();
+        moving = world;
         try {
             // Copy everything before removing anything, so that nothing loses what it is attached to halfway
             for (int i = 0; i < blocks.size(); i++) {
@@ -185,20 +213,21 @@ public final class ShipBuilder {
             }
             for (BlockPos from : blocks) world.getChunk(from).setBlockState(from, Blocks.AIR.getDefaultState());
         } finally {
+            moving = null;
             world.captureBlockSnapshots = capturing;
             world.restoringBlockSnapshots = restoring;
         }
+        ShipLight.update(world, blocks, targets);
         for (int i = 0; i < blocks.size(); i++) {
             BlockPos from = blocks.get(i);
-            world.checkLight(from);
             world.notifyBlockUpdate(from, states.get(i), Blocks.AIR.getDefaultState(), 3);
             world.notifyNeighborsRespectDebug(from, Blocks.AIR, true);
         }
         for (BlockPos to : targets) {
             IBlockState state = world.getBlockState(to);
-            world.checkLight(to);
             world.notifyBlockUpdate(to, Blocks.AIR.getDefaultState(), state, 3);
             world.notifyNeighborsRespectDebug(to, state.getBlock(), true);
         }
+        VS2Port.LOGGER.info("Moved {} blocks in {} ms", blocks.size(), (System.nanoTime() - start) / 1000000);
     }
 }

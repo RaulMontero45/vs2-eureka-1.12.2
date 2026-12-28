@@ -1,0 +1,102 @@
+package io.github.raulmontero45.vs2port.ship;
+
+import org.valkyrienskies.core.api.ships.ServerShip;
+import io.github.raulmontero45.vs2port.CoreManager;
+import io.github.raulmontero45.vs2port.Network;
+import io.github.raulmontero45.vs2port.VS2Port;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.server.management.PlayerChunkMapEntry;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.WorldServer;
+
+/**
+ * Lets a new ship appear for the players at once: they hold back all changes in its chunks until everything has been sent.
+ * Follows VS2's ShipAssembler, and the grace period in its EntityShipCollisionUtils.
+ */
+public final class NewShips {
+
+    private static final int MAX_WAIT_TICKS = 20;
+    /** Time for the players' games to work through the new blocks. */
+    private static final int LANDED_TICKS = 10;
+    /** For this long, entities don't wait for the blocks of a new ship, because until then the old blocks hold them. */
+    private static final int SPAWN_GRACE_PERIOD_TICKS = 100;
+    private static final Map<Long, Integer> RECENTLY_SPAWNED = new ConcurrentHashMap<>();
+
+    private final List<Waiting> waiting = new ArrayList<>();
+
+    /** Ships that became blocks again, and when they may go. */
+    private final List<Landed> landed = new ArrayList<>();
+
+    /** @param landing the ship that becomes blocks, or null for a new one */
+    private record Waiting(WorldServer world, long[] chunks, int since, ServerShip landing, AxisAlignedBB around) { }
+
+    private record Landed(WorldServer world, ServerShip ship, AxisAlignedBB around, int until) { }
+
+    static void markRecentlySpawned(WorldServer world, long ship) { RECENTLY_SPAWNED.put(ship, world.getMinecraftServer().getTickCounter()); }
+
+    static boolean isInGracePeriod(long ship) { return RECENTLY_SPAWNED.containsKey(ship); }
+
+    static void forget() { RECENTLY_SPAWNED.clear(); }
+
+    /** Call this before the blocks move. */
+    void pauseUpdates(WorldServer world, List<BlockPos> from, List<BlockPos> to) {
+        Set<Long> chunks = new LinkedHashSet<>();
+        for (BlockPos pos : from) chunks.add(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        for (BlockPos pos : to) chunks.add(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        pause(world, chunks, null, null);
+    }
+
+    /**
+     * The same for a ship that becomes blocks. Like in Eureka's unfillShip, only the ship's own chunks wait: for the players it
+     * stays as it was until the blocks are there. Then the ship goes too, which the core would tell them before the blocks.
+     */
+    void land(WorldServer world, List<BlockPos> from, ServerShip ship, AxisAlignedBB around) {
+        Set<Long> chunks = new LinkedHashSet<>();
+        for (BlockPos pos : from) chunks.add(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        pause(world, chunks, ship, around);
+    }
+
+    private void pause(WorldServer world, Set<Long> chunks, ServerShip landing, AxisAlignedBB around) {
+        Waiting now = new Waiting(world, chunks.stream().mapToLong(Long::longValue).toArray(), world.getMinecraftServer().getTickCounter(), landing, around);
+        waiting.add(now);
+        Network.sendChunkUpdates(world, now.chunks, false);
+    }
+
+    void tick(int tick) {
+        RECENTLY_SPAWNED.values().removeIf(since -> tick - since > SPAWN_GRACE_PERIOD_TICKS);
+        for (Iterator<Waiting> it = waiting.iterator(); it.hasNext(); ) {
+            Waiting one = it.next();
+            boolean late = tick - one.since > MAX_WAIT_TICKS;
+            // The changes of a landing may only be sent in the next tick
+            if (!late && (!isSent(one) || one.landing != null && tick <= one.since + 1)) continue;
+            if (late) VS2Port.LOGGER.debug("The chunks of a new ship were not sent in time, perhaps because nobody is near");
+            it.remove();
+            // Once everything has been sent to the players, they can go on
+            Network.sendChunkUpdates(one.world, one.chunks, true);
+            if (one.landing != null) landed.add(new Landed(one.world, one.landing, one.around, tick + LANDED_TICKS));
+        }
+        landed.removeIf(one -> {
+            if (tick < one.until) return false;
+            // Until now the players stood on the ship, perhaps with their feet inside the new blocks
+            ShipBuilder.lift(one.world, one.around);
+            if (CoreManager.ships().getShips().getAllShips().getById(one.ship.getId()) != null) CoreManager.ships().delete(one.ship);
+            return true;
+        });
+    }
+
+    private static boolean isSent(Waiting one) {
+        for (long chunk : one.chunks) {
+            PlayerChunkMapEntry entry = one.world.getPlayerChunkMap().getEntry((int) chunk, (int) (chunk >> 32));
+            if (entry == null || !entry.isSentToPlayers()) return false;
+        }
+        return true;
+    }
+}

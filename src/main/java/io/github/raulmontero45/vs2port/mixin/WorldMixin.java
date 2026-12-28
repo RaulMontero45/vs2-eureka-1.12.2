@@ -1,14 +1,27 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import com.google.common.base.Predicate;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import io.github.raulmontero45.vs2port.ship.SavedOnShip;
+import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
+import io.github.raulmontero45.vs2port.ship.ShipBuilder;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
 import io.github.raulmontero45.vs2port.ship.ShipRayTracer;
+import java.util.List;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(World.class)
 public abstract class WorldMixin {
@@ -25,5 +38,71 @@ public abstract class WorldMixin {
     private boolean vs2port$bringToWorld(Entity entity, Operation<Boolean> original) {
         if (entity != null) ShipEntities.bringToWorld((World) (Object) this, entity);
         return original.call(entity);
+    }
+
+    // From VS2's get_entities: ship blocks such as pressure plates and hoppers look for entities among the ship's blocks
+
+    @WrapMethod(method = "getEntitiesInAABBexcluding")
+    private List<Entity> vs2port$entitiesAtShip(Entity except, AxisAlignedBB box, Predicate<? super Entity> who, Operation<List<Entity>> original) {
+        List<Entity> found = original.call(except, box, who);
+        AxisAlignedBB inWorld = ShipBlocksNearby.toWorld((World) (Object) this, box);
+        // Item frames and the like are really there, all others are where the ship is
+        if (inWorld != box) found.addAll(original.call(except, inWorld, who));
+        return found;
+    }
+
+    @WrapMethod(method = "getEntitiesWithinAABB(Ljava/lang/Class;Lnet/minecraft/util/math/AxisAlignedBB;Lcom/google/common/base/Predicate;)Ljava/util/List;")
+    private <T extends Entity> List<T> vs2port$entitiesOfTypeAtShip(Class<? extends T> type, AxisAlignedBB box, Predicate<? super T> who, Operation<List<T>> original) {
+        List<T> found = original.call(type, box, who);
+        AxisAlignedBB inWorld = ShipBlocksNearby.toWorld((World) (Object) this, box);
+        if (inWorld != box) found.addAll(original.call(type, inWorld, who));
+        return found;
+    }
+
+    /** For enchanting tables, for example. */
+    @WrapMethod(method = "getClosestPlayer(DDDDLcom/google/common/base/Predicate;)Lnet/minecraft/entity/player/EntityPlayer;")
+    private EntityPlayer vs2port$closestToShipBlock(double x, double y, double z, double distance, Predicate<Entity> who, Operation<EntityPlayer> original) {
+        Vec3d at = ShipEntities.toWorld((World) (Object) this, x, y, z);
+        return original.call(at.x, at.y, at.z, distance, who);
+    }
+
+    /** For monster spawners. */
+    @WrapMethod(method = "isAnyPlayerWithinRangeAt")
+    private boolean vs2port$anyoneNearShipBlock(double x, double y, double z, double range, Operation<Boolean> original) {
+        Vec3d at = ShipEntities.toWorld((World) (Object) this, x, y, z);
+        return original.call(at.x, at.y, at.z, range);
+    }
+
+    // Water, lava and fire on ships
+
+    @WrapMethod(method = "handleMaterialAcceleration")
+    private boolean vs2port$swimOnShips(AxisAlignedBB box, Material material, Entity entity, Operation<Boolean> original) {
+        return original.call(box, material, entity) || ShipBlocksNearby.anyShip((World) (Object) this, box, onShip -> original.call(onShip, material, entity));
+    }
+
+    @WrapMethod(method = "isMaterialInBB")
+    private boolean vs2port$materialOnShips(AxisAlignedBB box, Material material, Operation<Boolean> original) {
+        return original.call(box, material) || ShipBlocksNearby.anyShip((World) (Object) this, box, onShip -> original.call(onShip, material));
+    }
+
+    @WrapMethod(method = "isFlammableWithin")
+    private boolean vs2port$burnOnShips(AxisAlignedBB box, Operation<Boolean> original) {
+        return original.call(box) || ShipBlocksNearby.anyShip((World) (Object) this, box, original::call);
+    }
+
+    @WrapMethod(method = "checkLightFor")
+    private boolean vs2port$lightLater(EnumSkyBlock kind, BlockPos pos, Operation<Boolean> original) {
+        return !ShipBuilder.isMoving((World) (Object) this) && original.call(kind, pos);
+    }
+
+    /** Rain stops at ships. From VS2's getWorldHeightIncludingShips. */
+    @WrapMethod(method = "getPrecipitationHeight")
+    private BlockPos vs2port$rainOnShips(BlockPos pos, Operation<BlockPos> original) {
+        return ShipBlocksNearby.rainHeight((World) (Object) this, original.call(pos));
+    }
+
+    @Inject(method = "onEntityAdded", at = @At("HEAD"))
+    private void vs2port$mobBackOnShip(Entity entity, CallbackInfo ci) {
+        if (entity instanceof SavedOnShip && !entity.world.isRemote) ((SavedOnShip) entity).vs2port$backToShip();
     }
 }

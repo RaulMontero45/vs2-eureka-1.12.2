@@ -141,9 +141,12 @@ public final class ShipApi {
     }
 
     /** Null when nobody steers the ship. Server side. */
-    public static ShipDriver driverOf(Ship ship) {
+    public static ShipDriver driverOf(Ship ship) { return driverOf(ship.getId()); }
+
+    /** The same, by the ship's id. Also works in the physics thread, where it is always up to date. */
+    public static ShipDriver driverOf(long ship) {
         ShipServer ships = CoreManager.ships();
-        return ships == null ? null : ships.getDrivers().get(ship.getId());
+        return ships == null ? null : ships.getDrivers().get(ship);
     }
 
     /** For this mod only. */

@@ -33,6 +33,7 @@ import net.minecraft.client.renderer.vertex.VertexBuffer;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.BlockRenderLayer;
+import net.minecraft.util.ClassInheritanceMultiMap;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -224,7 +225,7 @@ public final class ShipRenderer {
         mc.entityRenderer.disableLightmap();
     }
 
-    /** Chests, signs and other blocks that draw themselves. */
+    /** Chests, signs and other blocks that draw themselves, and item frames and paintings. */
     public void drawTileEntities(Entity camera, float partialTicks) {
         if (visible.isEmpty()) return;
         double camX = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partialTicks;
@@ -259,6 +260,20 @@ public final class ShipRenderer {
                     if (pass == 0) for (Crack crack : cracks.values()) {
                         if (crack.pos.equals(pos) && drawsOwnCracks(world, pos, world.getBlockState(pos))) drawCrackedTile(dispatcher, tile, partialTicks, crack.stage);
                     }
+                    GlStateManager.popMatrix();
+                }
+                for (ClassInheritanceMultiMap<Entity> list : chunk.getEntityLists()) for (Entity entity : new ArrayList<>(list)) {
+                    if (entity.isDead || !entity.shouldRenderInPass(pass)) continue;
+                    BlockPos pos = new BlockPos(entity);
+                    if (pass == 0) GlStateManager.disableBlend(); else GlStateManager.enableBlend();
+                    RenderHelper.enableStandardItemLighting();
+                    GlStateManager.pushMatrix();
+                    moveToShip(ship, pos, camX, camY, camZ);
+                    int light = entity.getBrightnessForRender();
+                    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
+                    GlStateManager.color(1, 1, 1, 1);
+                    mc.getRenderManager().renderEntity(entity, entity.posX - pos.getX(), entity.posY - pos.getY(), entity.posZ - pos.getZ(),
+                        entity.rotationYaw, partialTicks, false);
                     GlStateManager.popMatrix();
                 }
             });

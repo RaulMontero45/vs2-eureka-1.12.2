@@ -2,15 +2,19 @@ package io.github.raulmontero45.vs2port.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
+import io.github.raulmontero45.vs2port.ship.Ships;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.network.Packet;
 import net.minecraft.server.management.PlayerList;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(PlayerList.class)
 public abstract class PlayerListMixin {
@@ -21,5 +25,15 @@ public abstract class PlayerListMixin {
         World world = CoreManager.isShipyard((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4) ? DimensionManager.getWorld(dimension) : null;
         Vec3d at = world == null ? new Vec3d(x, y, z) : ShipEntities.toWorld(world, x, y, z);
         original.call(except, at.x, at.y, at.z, radius, dimension, packet);
+    }
+
+    /** Who has a bed on a ship wakes up there. */
+    @WrapOperation(method = "recreatePlayerEntity(Lnet/minecraft/entity/player/EntityPlayerMP;IZ)Lnet/minecraft/entity/player/EntityPlayerMP;", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/EntityPlayer;getBedSpawnLocation(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Z)Lnet/minecraft/util/math/BlockPos;"))
+    private BlockPos vs2port$bedOnShip(World world, BlockPos bed, boolean forced, Operation<BlockPos> original) {
+        BlockPos place = original.call(world, bed, forced);
+        if (place == null || !CoreManager.isShipyard(place.getX() >> 4, place.getZ() >> 4)) return place;
+        // Not if the ship is gone
+        return Ships.owning(world, place) == null ? null : new BlockPos(ShipEntities.toWorld(world, place.getX() + 0.5, place.getY() + 0.5, place.getZ() + 0.5));
     }
 }

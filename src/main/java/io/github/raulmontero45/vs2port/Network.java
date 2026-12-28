@@ -2,6 +2,7 @@ package io.github.raulmontero45.vs2port;
 
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
+import io.github.raulmontero45.vs2port.client.SeamlessChunksManager;
 import io.github.raulmontero45.vs2port.client.ShipClient;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
@@ -11,6 +12,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -33,6 +35,7 @@ public final class Network {
         CHANNEL.registerMessage(KeysFromClient.class, Keys.class, 2, Side.SERVER);
         CHANNEL.registerMessage(SpotFromServer.class, Spot.class, 3, Side.CLIENT);
         CHANNEL.registerMessage(SpotFromClient.class, Spot.class, 4, Side.SERVER);
+        CHANNEL.registerMessage(ChunkUpdatesFromServer.class, ChunkUpdates.class, 5, Side.CLIENT);
     }
 
     public static void sendKeys(int forward, int left, int up, boolean sprint, boolean cruise) {
@@ -44,6 +47,11 @@ public final class Network {
 
     /** Where this player stands. Null when they left their ship. */
     public static void reportSpot(ShipSpot spot) { CHANNEL.sendToServer(new Spot(0, spot)); }
+
+    /** Everyone in this world holds back changes in these chunks, or stops doing that. */
+    public static void sendChunkUpdates(World world, long[] chunks, boolean restart) {
+        CHANNEL.sendToDimension(new ChunkUpdates(chunks, restart), world.provider.getDimension());
+    }
 
     static void sendToServer(ByteBuf data) { CHANNEL.sendToServer(new CoreMessage(data)); }
 
@@ -101,14 +109,19 @@ public final class Network {
         @Override
         public IMessage onMessage(Keys message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
-            player.getServerWorld().addScheduledTask(() -> {
-                // Only whoever sits there may steer
-                ShipServer ships = CoreManager.ships();
-                if (!(player.getRidingEntity() instanceof ShipSeat) || ships == null) return;
-                ShipSeat seat = (ShipSeat) player.getRidingEntity();
-                Ship ship = seat.getShip();
-                if (ship != null) ships.getDrivers().put(ship.getId(), new ShipDriver(player, seat.getAhead(), message.forward, message.left, message.up, message.sprint, message.cruise));
-            });
+            // Right here in the network thread, like VS2, without waiting for the server's tick
+            ShipServer ships = CoreManager.ships();
+            // Only whoever sits there may steer
+            if (ships == null || !(player.getRidingEntity() instanceof ShipSeat seat)) return null;
+            Ship ship = seat.getShip();
+            if (ship == null) return null;
+            ShipDriver before = ships.getDrivers().get(ship.getId());
+            int cruises = before == null ? 0 : before.cruises();
+            if (message.cruise && (before == null || !before.cruise())) cruises++;
+            ShipDriver driver = new ShipDriver(player, seat.getAhead(), message.forward, message.left, message.up, message.sprint, message.cruise, cruises);
+            ships.getDrivers().put(ship.getId(), driver);
+            // The player may have left the seat just now
+            if (player.getRidingEntity() != seat) ships.getDrivers().remove(ship.getId(), driver);
             return null;
         }
     }
@@ -161,6 +174,40 @@ public final class Network {
                 }
                 ((ShipRider) player).vs2port$setReported(spot);
             });
+            return null;
+        }
+    }
+
+    /** VS2's PacketStopChunkUpdates and PacketRestartChunkUpdates. */
+    public static final class ChunkUpdates implements IMessage {
+        private long[] chunks;
+        private boolean restart;
+
+        public ChunkUpdates() { }
+
+        ChunkUpdates(long[] chunks, boolean restart) {
+            this.chunks = chunks;
+            this.restart = restart;
+        }
+
+        @Override
+        public void fromBytes(ByteBuf buf) {
+            restart = buf.readBoolean();
+            chunks = new long[buf.readableBytes() / 8];
+            for (int i = 0; i < chunks.length; i++) chunks[i] = buf.readLong();
+        }
+
+        @Override
+        public void toBytes(ByteBuf buf) {
+            buf.writeBoolean(restart);
+            for (long chunk : chunks) buf.writeLong(chunk);
+        }
+    }
+
+    public static final class ChunkUpdatesFromServer implements IMessageHandler<ChunkUpdates, IMessage> {
+        @Override
+        public IMessage onMessage(ChunkUpdates message, MessageContext context) {
+            if (message.restart) SeamlessChunksManager.restartUpdates(message.chunks); else SeamlessChunksManager.stopUpdates(message.chunks);
             return null;
         }
     }

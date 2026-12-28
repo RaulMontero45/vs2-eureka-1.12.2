@@ -82,7 +82,9 @@ there, except for the engine: it takes a furnace and stone slabs, because 1.12.2
 - Not tested yet: servers, and more than one player.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials. So are its settings, and what it adds for other mods.
-- Item frames and paintings on ships don't work.
+- Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks.
+- Snow and lightning don't reach ships, and mobs don't appear on them by themselves.
+- A ship below the water surface is full of water, also if it has no holes. VS2 can keep that air dry.
 - Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned or tilted, they may take a
   wrong step.
 

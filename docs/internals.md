@@ -17,12 +17,16 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.WorldTerrain` | Sends one dimension's chunks to the core and keeps ship chunks loaded |
 | `ship.BlockPhysics` | Shape, weight and friction of every block |
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
+| `ship.ShipLight` | Lights the blocks after they moved |
+| `ship.NewShips` | Holds back the disappearing blocks until players have the new ship, or the new blocks when a ship lands |
 | `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
 | `Network` | Carries the core's own packets between server and client |
 | `ship.Ships` | Finds ships and converts places between ship and world |
 | `ship.ShipCollision` | Stops entities at ship blocks |
 | `ship.ShipDragger` | Carries entities along with their ship |
 | `ship.ShipSpot` | Where on its ship an entity stands, as sent between server and players |
+| `ship.ShipBlocksNearby` | Finds the ship blocks at a place in the world: ladders, water, what someone stands on, where rain stops |
+| `ship.ShipExplosions` | Lets explosions push ships |
 | `ship.ShipPaths` | Shows ships to mobs that look for a way |
 | `ship.ShipEntities` | Brings what ship blocks make, such as dropped items, to where the ship appears |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
@@ -30,6 +34,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |
+| `client.SeamlessChunksManager` | The player's side of `NewShips` |
 | `client.ShipRenderer` | Draws the ships |
 | `client.ShipEffects` | Does the same as `ShipEntities` for sounds and particles |
 | `client.ShipBlockListener` | Tells the renderer which blocks changed and which are being broken |
@@ -50,7 +55,7 @@ The Eureka port is its own mod in `eureka/`, with its own jar:
 | `EngineTile`, `EngineMenu`, `client.EngineScreen` | Fuel, heat and power |
 | `ShipBlocks` | Finds the blocks that become a ship |
 | `client.WheelRenderer` | Draws the turning wheel |
-| `client.ShipDriveTest`, `EurekaPartsTest` | Steer ships and use every part in the in-game test |
+| `client.ShipDriveTest`, `EurekaPartsTest`, `AssembleTest`, `DeckTest` | The in-game test: steer ships, use every part, stand on blocks that become a ship, and use what is on deck |
 
 `core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
 if it passes, the problem is on the Minecraft side.
@@ -94,8 +99,16 @@ These Mixins make it work:
 The core places a ship by its center of mass, which changes while blocks are added. So `ShipBuilder.build` puts the ship
 back in its place once it is complete, or a ship with a heavy side would jump.
 
+For each block that changes, Minecraft checks the light at every height of that column, down to the void. For a large ship
+that takes many seconds, so `WorldMixin` stops it while blocks move, and `ShipLight` spreads the light once afterwards.
+
 `ShipBuilder.land` turns a ship back into blocks, like Eureka's `unfillShip`. Unlike Eureka, it refuses when other blocks
 are in the way, so that it never destroys a building.
+
+For the players, a landing ship stays as it was until its blocks are in the world: `NewShips.land` holds back the changes in
+the ship's own chunks, and `ShipBuilder.land` sends the new blocks at once, because the core removes an empty ship by itself.
+Its message about that overtakes the block changes, and whoever stood on a large ship would fall. The blocks may be up to half
+a block higher than the ship was, so `SeamlessChunksManager` lifts the player when the ship goes.
 
 Minecraft saves shipyard chunks like any others. `ShipSave` stores the rest (position, claim and so on) as the core's
 own data. If that file can't be read, the world refuses to open, because continuing would overwrite it.
@@ -116,6 +129,17 @@ block layer, right after the world's own blocks. Shipyard coordinates are in the
 card's floats, so the matrix for each part is calculated in doubles first.
 
 Ships use the light at the place where their blocks are stored, so they are always lit as if under open sky.
+
+### From blocks to a ship
+
+When blocks become a ship, the old blocks disappear, the ship appears, and its blocks arrive, all in different packets. If
+the old blocks went first, whoever stands on them would fall through. So this works like in VS2:
+
+- Before the server moves anything, `NewShips` tells players to stop taking updates for the chunks involved.
+  `SeamlessChunksManager` keeps those packets, which `NetHandlerPlayClientMixin` hands to it.
+- Once all of the ship's chunks are sent, or after a second, the server tells them to go on. The player's game waits until
+  it also knows the ship itself, and then applies everything between two frames.
+- For the first five seconds, missing chunks of the ship don't stop anyone from moving.
 
 ## Standing on ships
 
@@ -144,6 +168,24 @@ opening, breaking and placing work like on any other block. The rest is about di
 
 Blocks turn towards the player who places them, so `ItemStackMixin` puts the player into the shipyard for that moment.
 
+The rest of the game asks for the block at some place in the world. These places also look at the ships there, each
+translated from the VS2 class for the same feature:
+
+- `EntityLivingBaseMixin`: ladders and slippery ice.
+- `EntityMixin`: the block under the feet (step sounds, slime blocks), pressure plates and cobwebs, eyes under water.
+- `WorldMixin`: swimming, burning, where rain stops. Also the other way around: ship blocks such as hoppers and pressure
+  plates search for entities in the shipyard, so the search moves to where the ship is.
+- `EntityPlayerMixin`, `PlayerListMixin`: beds. `EntityCreatureMixin`, `RenderLivingMixin`: leashes.
+- `ExplosionMixin`: runs the explosion again among each ship's blocks, without hurting anyone twice, and pushes the ship.
+- `BlockStaticLiquidMixin`: lava sets fire to ships, and the other way around.
+- `EntityPlayerMPMixin`, `EntityLivingMixin`: players and mobs that are saved on a ship come back on it, also if it moved.
+- `PlayerChunkMapEntryMixin`: plants grow on ships.
+- `EntityTrackerEntryMixin`, `client.ShipAim`, `ShipRenderer`: item frames, paintings and leash knots stay in the shipyard. These
+  send them to players, let players aim at them, and draw them.
+- `WorldBorderMixin`: a world border doesn't keep anyone from using ship blocks.
+
+When you add something here, look for it in VS2's `mixin/feature` folder first.
+
 ## What ship blocks do by themselves
 
 A furnace crackles, a chest drops its content, and dynamite falls out of a dispenser, all at the block's position in the
@@ -162,6 +204,10 @@ This is split like in the originals. The VS2 port has the seat and passes on whi
 up to an addon, which asks `ShipApi.driverOf`. In the Eureka port that is `EurekaControl`, a translation of Eureka's
 `EurekaShipControl` and `Stabilize` with the default values of its settings. Please keep it that way: when something feels
 wrong, compare it with Eureka first.
+
+Keys are handled on the network thread and read on the physics thread, like in VS2. 1.12.2 lets no messages through while the
+server works on a long task, so several can arrive at once. `ShipDriver.cruises` therefore counts how often the cruise key
+went down, or a short tap would get lost.
 
 - The core calls `ShipApi.onPhysicsTick` listeners on the physics thread 60 times a second. That thread may only push
   `PhysShip`s, and must not touch the world, so everything it needs is in `volatile` fields.
@@ -184,7 +230,8 @@ that the client sees both ships in the right place with a changed block. It save
 places one, also on the turned raft, and then turns it back into blocks with the command. With the Eureka port installed, it also takes the helm of a
 ship with balloons and of a raft on water, and steers both with the real keys. Then it builds a ship with every part and
 uses each: menus, engine, anchor, redstone, recipes, a pig that walks on deck, and so on. It quits with exit code 0 if everything was right.
-Add `-Dvs2port.autotest.only=2` to run only the third of the Eureka port's tests.
+Add `-Dvs2port.autotest.only=2` to run only the third of the Eureka port's tests. For the assembling test, which is `3`,
+`-Dvs2port.assembletest=0-3` picks some of its seven situations.
 
 ## Making a release
 

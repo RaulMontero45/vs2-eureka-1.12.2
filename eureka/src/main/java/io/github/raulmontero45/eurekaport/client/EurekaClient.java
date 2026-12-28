@@ -1,5 +1,7 @@
 package io.github.raulmontero45.eurekaport.client;
 
+import io.github.raulmontero45.eurekaport.AssembleTest;
+import io.github.raulmontero45.eurekaport.DeckTest;
 import io.github.raulmontero45.eurekaport.EurekaPartsTest;
 import io.github.raulmontero45.eurekaport.EurekaPort;
 import io.github.raulmontero45.eurekaport.HelmBlock;
@@ -27,6 +29,8 @@ public final class EurekaClient {
         AutoTest.MORE.add(() -> new ShipDriveTest(false));
         AutoTest.MORE.add(() -> new ShipDriveTest(true));
         AutoTest.MORE.add(EurekaPartsTest::new);
+        AutoTest.MORE.add(AssembleTest::new);
+        AutoTest.MORE.add(DeckTest::new);
     }
 
     @SubscribeEvent

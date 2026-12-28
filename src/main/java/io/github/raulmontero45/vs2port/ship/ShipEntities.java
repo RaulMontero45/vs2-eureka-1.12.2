@@ -5,6 +5,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityHanging;
 import net.minecraft.entity.item.EntityFallingBlock;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -37,6 +39,7 @@ public final class ShipEntities {
 
     /** Called for every entity that is about to appear. Paintings and item frames belong to their block, so they stay. */
     public static void bringToWorld(World world, Entity entity) {
+        shootFromShip(world, entity);
         if (entity instanceof EntityPlayer || entity instanceof EntityHanging || !CoreManager.isShipyard((int) Math.floor(entity.posX) >> 4, (int) Math.floor(entity.posZ) >> 4)) return;
         BlockPos from = new BlockPos(entity);
         Ship ship = Ships.owning(world, from);
@@ -54,6 +57,18 @@ public final class ShipEntities {
         entity.motionX = speed.x;
         entity.motionY = speed.y;
         entity.motionZ = speed.z;
+    }
+
+    /** What someone shoots or throws on a moving ship also has the ship's speed. From VS2's thrown_velocity. */
+    private static void shootFromShip(World world, Entity entity) {
+        Entity owner = entity instanceof EntityArrow ? ((EntityArrow) entity).shootingEntity : entity instanceof EntityThrowable ? ((EntityThrowable) entity).getThrower() : null;
+        Long id = world.isRemote || owner == null ? null : ShipRider.shipOf(owner);
+        Ship ship = id == null || Ships.of(world) == null ? null : Ships.of(world).getById(id);
+        if (ship == null) return;
+        Vector3d speed = speedToWorld(ship, Ships.transform(ship.getWorldToShip(), entity.getPositionVector()), 0, 0, 0);
+        entity.motionX += speed.x;
+        entity.motionY += speed.y;
+        entity.motionZ += speed.z;
     }
 
     public static float yawToWorld(Ship ship, float yaw) { return turned(ship.getShipToWorld().transformDirection(look(yaw)), yaw); }

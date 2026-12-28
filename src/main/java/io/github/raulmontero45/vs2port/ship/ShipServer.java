@@ -45,6 +45,7 @@ public final class ShipServer {
     private final Map<Long, ShipDriver> drivers = new ConcurrentHashMap<>();
     private final Map<String, WorldTerrain> worlds = new HashMap<>();
     private final Set<String> dimensions = new HashSet<>();
+    private final NewShips newShips = new NewShips();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
 
     public ShipServer(VsiCore core, BlockPhysics blocks, WorldServer overworld) {
@@ -167,10 +168,15 @@ public final class ShipServer {
         }
         ships.setExecutedChunkWatchTasks(watched, unwatched);
         pipeline.postTickGame();
+        newShips.tick(server.getTickCounter());
         for (WorldTerrain terrain : worlds.values()) ShipDragger.carryAll(terrain.world);
     }
 
+    NewShips newShips() { return newShips; }
+
     public void stop() {
+        NewShips.forget();
+        ShipExplosions.forget();
         pipeline.setDeleteResources(true);
         pipeline.setArePhysicsRunning(true);
     }

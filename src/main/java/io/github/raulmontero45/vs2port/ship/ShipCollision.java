@@ -83,7 +83,7 @@ public final class ShipCollision {
         if (ships == null || ships.isEmpty()) return false;
         String dimension = ShipServer.dimensionId(world);
         for (Ship ship : ships) {
-            if (!ship.getChunkClaimDimension().equals(dimension)) continue;
+            if (!ship.getChunkClaimDimension().equals(dimension) || NewShips.isInGracePeriod(ship.getId())) continue;
             if (ship.getTransform().getPositionInWorld().distanceSquared(entity.posX, entity.posY, entity.posZ) > 256 * 256) continue;
             AABBd box = Ships.toJoml(entity.getEntityBoundingBox()).transform(ship.getWorldToShip());
             AABBic size = ship.getShipAABB();

@@ -5,12 +5,15 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.ref.LocalDoubleRef;
 import io.github.raulmontero45.vs2port.CoreManager;
+import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
 import io.github.raulmontero45.vs2port.ship.ShipCollision;
+import io.github.raulmontero45.vs2port.ship.ShipEntities;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MoverType;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -23,6 +26,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.valkyrienskies.core.api.ships.Ship;
@@ -103,6 +107,33 @@ public abstract class EntityMixin implements ShipRider {
         startZ.set(result.movement.z());
     }
 
+    /** The block under the feet, for step sounds, slime blocks and so on. From VS2, like the next two. */
+    @ModifyVariable(method = "move", at = @At(value = "STORE", ordinal = 0), index = 26)
+    private BlockPos vs2port$standOn(BlockPos pos) { return vs2port$below(pos); }
+
+    @ModifyVariable(method = "createRunningParticles", at = @At("STORE"), index = 4)
+    private BlockPos vs2port$runOn(BlockPos pos) { return vs2port$below(pos); }
+
+    @Unique
+    private BlockPos vs2port$below(BlockPos pos) {
+        Entity self = (Entity) (Object) this;
+        BlockPos onShip = ShipBlocksNearby.standingOn(self.world, self.posX, self.posY - 0.2, self.posZ);
+        return onShip == null ? pos : onShip;
+    }
+
+    @Inject(method = "doBlockCollisions", at = @At("TAIL"))
+    private void vs2port$touchShipBlocks(CallbackInfo ci) { ShipBlocksNearby.touchBlocks((Entity) (Object) this); }
+
+    /** Whether the eyes are in water. */
+    @Inject(method = "isInsideOfMaterial", at = @At("RETURN"), cancellable = true)
+    private void vs2port$inShipWater(Material material, CallbackInfoReturnable<Boolean> cir) {
+        Entity self = (Entity) (Object) this;
+        if (cir.getReturnValue()) return;
+        for (Vec3d at : ShipBlocksNearby.toNearbyShips(self.world, self.posX, self.posY + self.getEyeHeight(), self.posZ, 0.1)) {
+            if (self.world.getBlockState(new BlockPos(at)).getMaterial() == material) cir.setReturnValue(true);
+        }
+    }
+
     @Inject(method = "move", at = @At("RETURN"))
     private void vs2port$afterMove(MoverType type, double x, double y, double z, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
@@ -118,6 +149,16 @@ public abstract class EntityMixin implements ShipRider {
 
     @Inject(method = "getDistanceSq(Lnet/minecraft/util/math/BlockPos;)D", at = @At("HEAD"), cancellable = true)
     private void vs2port$distance(BlockPos pos, CallbackInfoReturnable<Double> cir) { vs2port$distanceToShip(pos.getX(), pos.getY(), pos.getZ(), cir); }
+
+    /** To an item frame on a ship, or from it. */
+    @Inject(method = "getDistanceSq(Lnet/minecraft/entity/Entity;)D", at = @At("HEAD"), cancellable = true)
+    private void vs2port$distance(Entity other, CallbackInfoReturnable<Double> cir) {
+        Entity self = (Entity) (Object) this;
+        vs2port$distanceToShip(other.posX, other.posY, other.posZ, cir);
+        if (cir.isCancelled() || !CoreManager.isShipyard(MathHelper.floor(self.posX) >> 4, MathHelper.floor(self.posZ) >> 4)
+            || CoreManager.isShipyard(MathHelper.floor(other.posX) >> 4, MathHelper.floor(other.posZ) >> 4)) return;
+        cir.setReturnValue(ShipEntities.toWorld(self.world, self.posX, self.posY, self.posZ).squareDistanceTo(other.posX, other.posY, other.posZ));
+    }
 
     @Inject(method = "getDistanceSqToCenter", at = @At("HEAD"), cancellable = true)
     private void vs2port$distanceToCenter(BlockPos pos, CallbackInfoReturnable<Double> cir) {

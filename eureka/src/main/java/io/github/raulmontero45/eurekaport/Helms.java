@@ -1,5 +1,6 @@
 package io.github.raulmontero45.eurekaport;
 
+import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
 import net.minecraft.world.WorldServer;
@@ -99,11 +100,10 @@ public final class Helms extends WorldSavedData {
     private void update(Ship ship, EurekaControl control) {
         control.collectPower();
         ShipDriver driver = ShipApi.driverOf(ship);
-        control.player = driver == null ? null
-            : new EurekaControl.Input(driver.ahead(), driver.forward(), driver.left(), driver.up(), driver.sprint(), driver.cruise());
         boolean cruising = control.cruising;
         if (cruising != control.toldCruising) {
             control.toldCruising = cruising;
+            VS2Port.LOGGER.debug("Ship {} {} cruising, with {}", ship.getId(), cruising ? "starts" : "stops", control.control);
             String text = cruising ? "eurekaport.helm.start_cruising" : "eurekaport.helm.stop_cruising";
             if (driver != null) driver.player().sendStatusMessage(new TextComponentTranslation(text), true);
             markDirty();
@@ -122,7 +122,12 @@ public final class Helms extends WorldSavedData {
     private void physicsStep(PhysLevel level) {
         for (Map.Entry<Long, EurekaControl> entry : controls.entrySet()) {
             PhysShip ship = level.getShipById(entry.getKey());
-            if (ship != null && ship.getMass() > 0) entry.getValue().physTick(ship);
+            if (ship == null || ship.getMass() <= 0) continue;
+            // Read here and not in the server's tick, so that no short tap on a key gets lost
+            ShipDriver driver = ShipApi.driverOf(entry.getKey());
+            entry.getValue().player = driver == null ? null
+                : new EurekaControl.Input(driver.ahead(), driver.forward(), driver.left(), driver.up(), driver.sprint(), driver.cruise(), driver.cruises());
+            entry.getValue().physTick(ship);
         }
     }
 
@@ -134,7 +139,7 @@ public final class Helms extends WorldSavedData {
         control.balloons = 2;
         control.floaters = 15;
         control.anchors = 1;
-        control.control = new EurekaControl.Input(EnumFacing.WEST, 1, -1, 0, false, false);
+        control.control = new EurekaControl.Input(EnumFacing.WEST, 1, -1, 0, false, false, 0);
         control.cruising = true;
         helms.controls.put(5L, control);
         return helms.writeToNBT(new NBTTagCompound());
@@ -153,7 +158,7 @@ public final class Helms extends WorldSavedData {
             control.anchorsActive = one.getInteger("anchorsActive");
             if (one.hasKey("cruise")) {
                 int[] cruise = one.getIntArray("cruise");
-                control.control = new EurekaControl.Input(EnumFacing.byHorizontalIndex(cruise[0]), cruise[1], cruise[2], cruise[3], false, false);
+                control.control = new EurekaControl.Input(EnumFacing.byHorizontalIndex(cruise[0]), cruise[1], cruise[2], cruise[3], false, false, 0);
                 control.cruising = true;
                 control.toldCruising = true;
             }

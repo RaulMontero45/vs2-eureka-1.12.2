@@ -1,6 +1,8 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import net.minecraft.entity.Entity;
 import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
 
 /** What every entity remembers about the ship it stands on. Added to Minecraft's Entity by a Mixin. */
 public interface ShipRider {
@@ -26,4 +28,14 @@ public interface ShipRider {
     ShipSpot vs2port$getReported();
 
     void vs2port$setReported(ShipSpot spot);
+
+    /** The ship this entity stands on or sits on, or null. */
+    static Long shipOf(Entity entity) {
+        if (entity.getRidingEntity() instanceof ShipSeat) {
+            Ship ship = ((ShipSeat) entity.getRidingEntity()).getShip();
+            return ship == null ? null : ship.getId();
+        }
+        ShipSpot reported = ((ShipRider) entity).vs2port$getReported();
+        return reported != null ? (Long) reported.ship : ((ShipRider) entity).vs2port$getShip();
+    }
 }

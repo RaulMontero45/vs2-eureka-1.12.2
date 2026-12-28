@@ -79,6 +79,11 @@ public final class ShipDriveTest implements AutoTest.Step {
         return false;
     }
 
+    /** With -Dvs2port.drivetest.stall=800, the server hangs that many milliseconds while the cruise key is down. */
+    private static final int STALL = Integer.getInteger("vs2port.drivetest.stall", 0);
+    /** What the keys did on both sides, for when cruising goes wrong. */
+    private final StringBuilder trace = new StringBuilder();
+
     private Boolean run() {
         EntityPlayerSP player = mc.player;
         if (step == 0) {
@@ -99,6 +104,14 @@ public final class ShipDriveTest implements AutoTest.Step {
             if (!(player.getRidingEntity() instanceof ShipSeat)) return wait("the player lost the helm");
             Vec3d seat = ShipApi.toShip(ship, player.getRidingEntity().getPositionVector()).subtract(new Vec3d(helm));
             farthest = Math.max(farthest, seat.distanceTo(new Vec3d(0.5, 0.1, 1.5)));
+        }
+        if (step == 6 && ticks == 1) trace.setLength(0);
+        if (step == 6 && ticks > 55 || step == 7) {
+            Ship server = ShipApi.ship(mc.getIntegratedServer().getWorld(0), ship.getId());
+            Object driver = server == null ? null : ShipApi.driverOf(server);
+            trace.append(String.format("%n%d/%d ms %d server %d keys %s %s focus %s screen %s speed %.2f driver %s", step, ticks, System.currentTimeMillis() % 100000, mc.getIntegratedServer().getTickCounter(),
+                mc.gameSettings.keyBindForward.isKeyDown(), ShipControls.CRUISE.isKeyDown(), mc.inGameHasFocus, mc.currentScreen, ship.getVelocity().length(),
+                driver instanceof io.github.raulmontero45.vs2port.api.ShipDriver d ? d.forward() + " " + d.left() + " " + d.sprint() + " " + d.cruise() : "none"));
         }
         String where = "at " + at + ", speed " + ship.getVelocity() + ", moved from " + from;
         switch (step) {
@@ -156,6 +169,9 @@ public final class ShipDriveTest implements AutoTest.Step {
                     hold(ShipControls.DOWN, false);
                 }
                 // Cruising keeps what the ship was doing just before, so let it level off first
+                if (ticks == 58 && STALL > 0) mc.getIntegratedServer().addScheduledTask(() -> {
+                    try { Thread.sleep(STALL); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                });
                 if (ticks < 60) return null;
                 from = at;
                 hold(ShipControls.CRUISE, true);
@@ -168,7 +184,7 @@ public final class ShipDriveTest implements AutoTest.Step {
                 }
                 if (ticks < 60) return null;
                 // The core slows this raft to 1.9 on water, also without Minecraft
-                if (ship.getVelocity().length() < (water ? 1.7 : 2.5) || Math.abs(at.y - from.y) > 1) return fail("cruising went wrong: " + where);
+                if (ship.getVelocity().length() < (water ? 1.7 : 2.5) || Math.abs(at.y - from.y) > 1) return fail("cruising went wrong: " + where + trace);
                 hold(ShipControls.CRUISE, true);
                 return next("cruised without holding a key");
             case 8:

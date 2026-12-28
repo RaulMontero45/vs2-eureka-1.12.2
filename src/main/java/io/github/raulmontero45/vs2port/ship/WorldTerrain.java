@@ -71,7 +71,10 @@ final class WorldTerrain {
 
     void hide(int x, int z, EntityPlayerMP player) {
         PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(x, z);
-        if (entry != null) entry.removePlayer(player);
+        if (entry == null) return;
+        entry.removePlayer(player);
+        // The player's game forgets the item frames there with the chunk. Despite its name, this updates who sees them
+        if (entry.getChunk() != null) world.getEntityTracker().sendLeashedEntitiesInChunk(player, entry.getChunk());
     }
 
     /** The game only cleans up the chunks around a player who leaves, not those of ships. */

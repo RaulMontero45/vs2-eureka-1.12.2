@@ -56,7 +56,7 @@ final class EurekaControl {
     private static final double GRAVITY = -10;
 
     /** What the player at the helm wants, each from -1 to 1. */
-    record Input(EnumFacing ahead, int forward, int left, int up, boolean sprint, boolean cruise) {
+    record Input(EnumFacing ahead, int forward, int left, int up, boolean sprint, boolean cruise, int cruises) {
         /** The cruise key itself doesn't count as a changed wish. */
         boolean sameWish(Input other) {
             return other != null && ahead == other.ahead && forward == other.forward && left == other.left && up == other.up && sprint == other.sprint;
@@ -93,7 +93,7 @@ final class EurekaControl {
     // Changed by the physics thread
     volatile boolean cruising;
     volatile Input control;
-    private boolean wasCruisePressed;
+    private int cruisesSeen;
     private double oldSpeed;
     private volatile double angleUntilAligned;
     private volatile int disassemblingTime;
@@ -134,18 +134,20 @@ final class EurekaControl {
         }
 
         align(ship);
+        Input wanted = player;
+        // The count starts again with everyone who sits down
+        if (wanted == null) cruisesSeen = 0;
         if (anchorsActive > 0) {
             cruising = false;
+            if (wanted != null) cruisesSeen = wanted.cruises;
             hold(ship, true);
             return;
         }
         hold(ship, false);
-        Input wanted = player;
         stabilize(ship, wanted == null && !aligning, wanted == null);
         if (wanted != null) {
             updateCruise(wanted);
             if (!cruising) control = wanted;
-            wasCruisePressed = wanted.cruise;
         } else if (!cruising) {
             control = null;
             oldSpeed = 0;
@@ -184,7 +186,10 @@ final class EurekaControl {
     }
 
     private void updateCruise(Input wanted) {
-        if (!wasCruisePressed && wanted.cruise) cruising = !cruising;
+        // Counted, because a tap can be over before this ever saw the key down: 1.12.2 lets no message through during a long task
+        boolean pressed = (wanted.cruises - cruisesSeen) % 2 != 0;
+        cruisesSeen = wanted.cruises;
+        if (pressed) cruising = !cruising;
         else if (!wanted.cruise && cruising && wanted.wantsSomething() && !wanted.sameWish(control)) cruising = false;
     }
 

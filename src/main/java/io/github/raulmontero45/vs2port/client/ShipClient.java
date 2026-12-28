@@ -24,7 +24,10 @@ public final class ShipClient {
 
     private ShipClient() { }
 
-    public static void init(VsiCoreClient vsCore) { core = vsCore; }
+    public static void init(VsiCoreClient vsCore) {
+        core = vsCore;
+        SeamlessChunksManager.init();
+    }
 
     /** Without a connection this is a stand-in with no ships in it. */
     public static VsiClientShipWorld ships() {
@@ -47,6 +50,7 @@ public final class ShipClient {
         reported = null;
         if (old == null) return;
         Minecraft.getMinecraft().addScheduledTask(() -> {
+            SeamlessChunksManager.cleanup();
             old.destroyWorld();
             core.getHooks().afterDisconnect();
         });
@@ -104,6 +108,7 @@ public final class ShipClient {
 
     /** Moves the ships smoothly between two ticks. Called before each frame. */
     public static void beforeFrame(float partialTicks) {
+        SeamlessChunksManager.drainDeferredBatch();
         VsiClientShipWorld current = ships;
         if (current != null && Minecraft.getMinecraft().world != null) current.updateRenderTransforms(partialTicks);
     }

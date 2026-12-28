@@ -1,0 +1,43 @@
+package io.github.raulmontero45.vs2port.mixin.client;
+
+import io.github.raulmontero45.vs2port.client.SeamlessChunksManager;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.network.play.server.SPacketBlockChange;
+import net.minecraft.network.play.server.SPacketChunkData;
+import net.minecraft.network.play.server.SPacketMultiBlockChange;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
+import net.minecraft.util.math.BlockPos;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Lets block changes wait while a ship is being made. From VS2's seamless_copy, plus the contents of blocks, which are separate packets here. */
+@Mixin(NetHandlerPlayClient.class)
+public abstract class NetHandlerPlayClientMixin {
+
+    @Unique private static final String VS2PORT$ON_THREAD = "Lnet/minecraft/network/PacketThreadUtil;checkThreadAndEnqueue(Lnet/minecraft/network/Packet;Lnet/minecraft/network/INetHandler;Lnet/minecraft/util/IThreadListener;)V";
+
+    @Inject(method = "handleChunkData", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
+    private void vs2port$waitWithChunk(SPacketChunkData packet, CallbackInfo ci) {
+        if (SeamlessChunksManager.queue(packet.getChunkX(), packet.getChunkZ(), packet)) ci.cancel();
+    }
+
+    @Inject(method = "handleMultiBlockChange", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
+    private void vs2port$waitWithBlocks(SPacketMultiBlockChange packet, CallbackInfo ci) {
+        if (packet.getChangedBlocks().length == 0) return;
+        BlockPos pos = packet.getChangedBlocks()[0].getPos();
+        if (SeamlessChunksManager.queue(pos.getX() >> 4, pos.getZ() >> 4, packet)) ci.cancel();
+    }
+
+    @Inject(method = "handleBlockChange", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
+    private void vs2port$waitWithBlock(SPacketBlockChange packet, CallbackInfo ci) {
+        if (SeamlessChunksManager.queue(packet.getBlockPosition().getX() >> 4, packet.getBlockPosition().getZ() >> 4, packet)) ci.cancel();
+    }
+
+    @Inject(method = "handleUpdateTileEntity", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
+    private void vs2port$waitWithContents(SPacketUpdateTileEntity packet, CallbackInfo ci) {
+        if (SeamlessChunksManager.queue(packet.getPos().getX() >> 4, packet.getPos().getZ() >> 4, packet)) ci.cancel();
+    }
+}
