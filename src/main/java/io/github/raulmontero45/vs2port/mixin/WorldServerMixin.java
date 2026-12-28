@@ -3,17 +3,20 @@ package io.github.raulmontero45.vs2port.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
+import io.github.raulmontero45.vs2port.ship.ShipWeather;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,14 +40,24 @@ public abstract class WorldServerMixin {
         return near;
     }
 
-    /** Weather among the ships' blocks would follow the climate of the place where those are kept. */
-    @WrapOperation(method = "updateBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/WorldProvider;canDoLightning(Lnet/minecraft/world/chunk/Chunk;)Z", remap = false))
-    private boolean vs2port$noLightning(WorldProvider provider, Chunk chunk, Operation<Boolean> original) {
-        return !CoreManager.isShipyard(chunk.x, chunk.z) && original.call(provider, chunk);
+    // Snow and lightning on ships. From VS2's world_weather
+
+    @WrapMethod(method = "adjustPosToNearbyEntity")
+    private BlockPos vs2port$lightningTarget(BlockPos pos, Operation<BlockPos> original) {
+        BlockPos onShip = ShipWeather.lightningTarget((World) (Object) this, pos);
+        return onShip == null ? original.call(pos) : onShip;
     }
 
-    @WrapOperation(method = "updateBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/WorldProvider;canDoRainSnowIce(Lnet/minecraft/world/chunk/Chunk;)Z", remap = false))
-    private boolean vs2port$noSnow(WorldProvider provider, Chunk chunk, Operation<Boolean> original) {
-        return !CoreManager.isShipyard(chunk.x, chunk.z) && original.call(provider, chunk);
+    @WrapOperation(method = "updateBlocks", at = @At(value = "NEW", target = "(Lnet/minecraft/world/World;DDDZ)Lnet/minecraft/entity/effect/EntityLightningBolt;"))
+    private EntityLightningBolt vs2port$strikeShip(World world, double x, double y, double z, boolean effectOnly, Operation<EntityLightningBolt> original, @Local Chunk chunk) {
+        EntityLightningBolt bolt = original.call(world, x, y, z, effectOnly);
+        ShipWeather.attach(bolt, chunk, effectOnly);
+        return bolt;
     }
+
+    @WrapOperation(method = "updateBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/WorldServer;getPrecipitationHeight(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;"))
+    private BlockPos vs2port$snowHeight(WorldServer world, BlockPos pos, Operation<BlockPos> original) { return ShipWeather.snowHeight(world, pos); }
+
+    @WrapOperation(method = "updateBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/WorldServer;getBiome(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/biome/Biome;"))
+    private Biome vs2port$biomeAtShip(WorldServer world, BlockPos pos, Operation<Biome> original) { return original.call(world, ShipWeather.toWorld(world, pos)); }
 }

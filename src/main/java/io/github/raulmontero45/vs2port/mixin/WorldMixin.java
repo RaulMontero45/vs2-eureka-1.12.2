@@ -3,6 +3,7 @@ package io.github.raulmontero45.vs2port.mixin;
 import com.google.common.base.Predicate;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.SavedOnShip;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
 import io.github.raulmontero45.vs2port.ship.ShipBuilder;
@@ -18,6 +19,8 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import io.github.raulmontero45.vs2port.ship.ShipWeather;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -94,6 +97,17 @@ public abstract class WorldMixin {
     private boolean vs2port$lightLater(EnumSkyBlock kind, BlockPos pos, Operation<Boolean> original) {
         return !ShipBuilder.isMoving((World) (Object) this) && original.call(kind, pos);
     }
+
+    // Whether it is cold enough for snow and ice depends on where the ship is. From VS2's MixinBiome
+
+    @WrapOperation(method = {"canSnowAtBody", "canBlockFreezeBody"}, remap = false, at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/world/World;getBiome(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/biome/Biome;"))
+    private Biome vs2port$biomeAtShip(World world, BlockPos pos, Operation<Biome> original) { return original.call(world, ShipWeather.toWorld(world, pos)); }
+
+    @WrapOperation(method = {"canSnowAtBody", "canBlockFreezeBody"}, remap = false, at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/world/biome/Biome;getTemperature(Lnet/minecraft/util/math/BlockPos;)F"))
+    private float vs2port$temperatureAtShip(Biome biome, BlockPos pos, Operation<Float> original) { return original.call(biome, ShipWeather.toWorld((World) (Object) this, pos)); }
+
+    @WrapOperation(method = "canBlockFreezeBody", remap = false, at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/world/World;getLightFor(Lnet/minecraft/world/EnumSkyBlock;Lnet/minecraft/util/math/BlockPos;)I"))
+    private int vs2port$lampsNearShip(World world, EnumSkyBlock kind, BlockPos pos, Operation<Integer> original) { return ShipWeather.light(world, kind, pos, original.call(world, kind, pos)); }
 
     /** Rain stops at ships. From VS2's getWorldHeightIncludingShips. */
     @WrapMethod(method = "getPrecipitationHeight")

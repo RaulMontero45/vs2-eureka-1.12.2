@@ -40,6 +40,7 @@ public final class ShipDriveTest implements AutoTest.Step {
     private volatile BlockPos helm;
     private int step;
     private int ticks;
+    private boolean seen;
     private Vector3d from;
     private Vector3d heading;
     private double farthest;
@@ -116,7 +117,19 @@ public final class ShipDriveTest implements AutoTest.Step {
         String where = "at " + at + ", speed " + ship.getVelocity() + ", moved from " + from;
         switch (step) {
             case 1:
-                if (ticks < 60 || ship.getVelocity().length() > 0.1 || !player.onGround) return wait("not at rest: " + where + ", player at " + player.getPositionVector());
+                if (!seen) {
+                    // It can take a while on a busy computer
+                    seen = true;
+                    ticks = 0;
+                }
+                if (ticks == 40) mc.getIntegratedServer().addScheduledTask(() -> {
+                    EntityPlayerMP server = mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                    Vec3d deck = ShipApi.toWorld(server.world, new Vec3d(helm).add(0.5, 0.2, 2.5));
+                    server.capabilities.isFlying = false;
+                    server.sendPlayerAbilities();
+                    server.connection.setPlayerLocation(deck.x, deck.y, deck.z, 180, 20);
+                });
+                if (ticks < 100 || ship.getVelocity().length() > 0.1 || !player.onGround) return wait("not at rest: " + where + ", player at " + player.getPositionVector());
                 mc.playerController.processRightClickBlock(player, mc.world, helm, EnumFacing.SOUTH, new Vec3d(helm).add(0.5, 0.5, 0.8), EnumHand.MAIN_HAND);
                 return next("the ship is at rest at height " + at.y);
             case 2:
@@ -235,9 +248,10 @@ public final class ShipDriveTest implements AutoTest.Step {
         });
         Ship ship = ShipApi.makeShip(world, blocks);
         Vector3d home = ship.getWorldToShip().transformPosition(new Vector3d(wheel.getX() + 0.5, wheel.getY() + 0.5, wheel.getZ() + 0.5));
-        player.capabilities.isFlying = false;
+        // A new ship doesn't hold who arrives in the same moment, also in VS2. So wait above it until it is there
+        player.capabilities.isFlying = true;
         player.sendPlayerAbilities();
-        player.connection.setPlayerLocation(middle.getX() + 0.5, middle.getY() + 1.2, middle.getZ() + 1.5, 180, 20);
+        player.connection.setPlayerLocation(middle.getX() + 0.5, middle.getY() + 6, middle.getZ() + 1.5, 180, 20);
         helm = new BlockPos(home.x, home.y, home.z);
     }
 

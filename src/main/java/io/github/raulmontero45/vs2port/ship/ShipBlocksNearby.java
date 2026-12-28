@@ -1,5 +1,9 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import net.minecraft.server.management.PlayerChunkMapEntry;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.WorldServer;
+import org.joml.primitives.AABBic;
 import io.github.raulmontero45.vs2port.CoreManager;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,6 +83,30 @@ public final class ShipBlocksNearby {
                 state.getBlock().onEntityCollision(world, pos, state, entity);
             }
         }
+    }
+
+    /** Whether this place belongs to a ship, but lies outside the box around its blocks. */
+    public static boolean isOutsideOwnShip(World world, BlockPos pos) {
+        Ship ship = Ships.owning(world, pos);
+        AABBic box = ship == null ? null : ship.getShipAABB();
+        return box != null && (pos.getX() < box.minX() || pos.getY() < box.minY() || pos.getZ() < box.minZ()
+            || pos.getX() >= box.maxX() || pos.getY() >= box.maxY() || pos.getZ() >= box.maxZ());
+    }
+
+    /** The chunks of all ships in this world that somebody sees. */
+    public static List<ChunkPos> shipChunksWithPlayers(WorldServer world) {
+        List<ChunkPos> found = new ArrayList<>();
+        ShipServer server = CoreManager.ships();
+        if (server == null) return found;
+        String dimension = ShipServer.dimensionId(world);
+        for (Ship ship : server.getShips().getLoadedShips()) {
+            if (!ship.getChunkClaimDimension().equals(dimension)) continue;
+            ship.getActiveChunksSet().forEach((x, z) -> {
+                PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(x, z);
+                if (entry != null && entry.isSentToPlayers()) found.add(new ChunkPos(x, z));
+            });
+        }
+        return found;
     }
 
     /** The lowest place above the world's highest block, and above all ships, where rain still falls. */

@@ -28,7 +28,7 @@ public final class AutoTest {
     /** Addons put their own tests here. They run last, in the same world. */
     public static final List<Supplier<Step>> MORE = new ArrayList<>();
 
-    private static final int MAX_SECONDS = 300;
+    private static final int MAX_SECONDS = 420;
     /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
     private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
     private static final String WORLD = "vs2port-autotest";

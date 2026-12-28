@@ -178,6 +178,11 @@ translated from the VS2 class for the same feature:
 - `EntityPlayerMixin`, `PlayerListMixin`: beds. `EntityCreatureMixin`, `RenderLivingMixin`: leashes.
 - `ExplosionMixin`: runs the explosion again among each ship's blocks, without hurting anyone twice, and pushes the ship.
 - `BlockStaticLiquidMixin`: lava sets fire to ships, and the other way around.
+- `BlockDynamicLiquidMixin`, `BlockVineMixin`: liquids and vines stay inside the box around the ship's blocks. Otherwise
+  they would make the ship endlessly bigger.
+- `ShipWeather`, called by `WorldServerMixin`, `WorldMixin`, `MeltingBlocksMixin` and `EntityLightningBoltMixin`: snow, ice
+  and lightning. Ship chunks get weather like all others, but climate, lamps and roofs count where the ship is.
+- `WorldEntitySpawnerMixin`: mobs appear on ships. The game only looks around players, so this adds the ships' chunks.
 - `EntityPlayerMPMixin`, `EntityLivingMixin`: players and mobs that are saved on a ship come back on it, also if it moved.
 - `PlayerChunkMapEntryMixin`: plants grow on ships.
 - `EntityTrackerEntryMixin`, `client.ShipAim`, `ShipRenderer`: item frames, paintings and leash knots stay in the shipyard. These
