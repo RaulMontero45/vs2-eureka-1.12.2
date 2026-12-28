@@ -2,17 +2,27 @@ package io.github.raulmontero45.vs2port.ship;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.Rotation;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 import org.joml.Vector3i;
+import org.joml.primitives.AABBdc;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
 
-/** Turns blocks into a ship by moving them to the far-away place where that ship's blocks are kept. */
+/** Turns blocks into a ship, by moving them to the far-away place where that ship's blocks are kept, and back. */
 public final class ShipBuilder {
 
     public static final int MAX_SIDE = 64;
@@ -38,11 +48,71 @@ public final class ShipBuilder {
         ServerShip ship = ships.createNewShipAtBlock(
             new Vector3i(middle.getX(), middle.getY(), middle.getZ()), false, 1.0, ShipServer.dimensionId(world));
         Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
-        move(world, blocks, new BlockPos(home.x, home.y, home.z).subtract(middle));
+        BlockPos offset = new BlockPos(home.x, home.y, home.z).subtract(middle);
+        List<BlockPos> targets = new ArrayList<>();
+        for (BlockPos pos : blocks) targets.add(pos.add(offset));
+        move(world, blocks, targets, Rotation.NONE);
         return ship;
     }
 
-    private static void move(WorldServer world, List<BlockPos> blocks, BlockPos offset) {
+    /**
+     * Turns the ship back into blocks where it is, at the nearest quarter turn. Like Eureka's unfillShip, except that it
+     * refuses to replace blocks that are in the way. Returns how many blocks there were.
+     */
+    public static int land(ShipServer server, WorldServer world, ServerShip ship) {
+        Quaterniondc rotation = ship.getTransform().getShipToWorldRotation();
+        if (rotation.transform(new Vector3d(0, 1, 0)).y < Math.cos(Math.PI / 4)) throw new IllegalArgumentException("The ship is tilted too far");
+        Vector3d south = rotation.transform(new Vector3d(0, 0, 1));
+        int quarters = Math.floorMod(Math.round(Math.atan2(south.x, south.z) / (Math.PI / 2)), 4);
+        Rotation turn = new Rotation[] {Rotation.NONE, Rotation.COUNTERCLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.CLOCKWISE_90}[quarters];
+
+        List<BlockPos> blocks = new ArrayList<>();
+        ship.getActiveChunksSet().forEach((chunkX, chunkZ) -> {
+            for (ExtendedBlockStorage storage : world.getChunk(chunkX, chunkZ).getBlockStorageArray()) {
+                if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) continue;
+                for (int i = 0; i < 4096; i++) {
+                    if (storage.get(i & 15, i >> 8, i >> 4 & 15).getMaterial() == Material.AIR) continue;
+                    blocks.add(new BlockPos((chunkX << 4) + (i & 15), storage.getYLocation() + (i >> 8), (chunkZ << 4) + (i >> 4 & 15)));
+                }
+            }
+        });
+        if (blocks.isEmpty()) throw new IllegalArgumentException("The ship has no blocks");
+
+        // Round only one block's place and count the others from there, or rounding could tear the ship apart
+        BlockPos first = blocks.get(0);
+        Vector3d place = new Vector3d(first.getX() + 0.5, first.getY() + 0.5, first.getZ() + 0.5).sub(ship.getTransform().getPositionInShip())
+            .rotateY(quarters * Math.PI / 2).add(ship.getTransform().getPositionInWorld());
+        BlockPos firstTarget = new BlockPos(place.x, place.y, place.z);
+        List<BlockPos> targets = new ArrayList<>();
+        int blocked = 0;
+        BlockPos example = null;
+        for (BlockPos pos : blocks) {
+            BlockPos target = firstTarget.add(pos.subtract(first).rotate(turn));
+            targets.add(target);
+            if (world.isOutsideBuildHeight(target)) throw new IllegalArgumentException("Part of the ship is above or below the world");
+            if (world.getBlockState(target).getMaterial().isReplaceable()) continue;
+            blocked++;
+            example = target;
+        }
+        if (blocked > 0) {
+            throw new IllegalArgumentException(blocked + (blocked == 1 ? " block is" : " blocks are") + " in the way, for example at "
+                + example.getX() + " " + example.getY() + " " + example.getZ());
+        }
+
+        AABBdc box = ship.getWorldAABB();
+        move(world, blocks, targets, turn);
+        server.delete(ship);
+        // The blocks may have moved by half a block, into whoever stood there
+        AxisAlignedBB around = new AxisAlignedBB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()).grow(2);
+        for (Entity entity : world.getEntitiesWithinAABB(EntityLivingBase.class, around)) {
+            double up = 0;
+            while (up < 2 && !world.getCollisionBoxes(entity, entity.getEntityBoundingBox().offset(0, up, 0)).isEmpty()) up += 0.25;
+            if (up > 0) entity.setPositionAndUpdate(entity.posX, entity.posY + up, entity.posZ);
+        }
+        return blocks.size();
+    }
+
+    private static void move(WorldServer world, List<BlockPos> blocks, List<BlockPos> targets, Rotation turn) {
         List<IBlockState> states = new ArrayList<>();
         for (BlockPos pos : blocks) states.add(world.getBlockState(pos));
 
@@ -55,8 +125,8 @@ public final class ShipBuilder {
             // Copy everything before removing anything, so that nothing loses what it is attached to halfway
             for (int i = 0; i < blocks.size(); i++) {
                 BlockPos from = blocks.get(i);
-                BlockPos to = from.add(offset);
-                world.getChunk(to).setBlockState(to, states.get(i));
+                BlockPos to = targets.get(i);
+                world.getChunk(to).setBlockState(to, states.get(i).withRotation(turn));
                 TileEntity tile = world.getTileEntity(from);
                 if (tile == null) continue;
                 NBTTagCompound data = tile.writeToNBT(new NBTTagCompound());
@@ -66,7 +136,9 @@ public final class ShipBuilder {
                 // Without its contents, the old chest has nothing to spill
                 world.removeTileEntity(from);
                 TileEntity copy = TileEntity.create(world, data);
-                if (copy != null) world.setTileEntity(to, copy);
+                if (copy == null) continue;
+                copy.rotate(turn);
+                world.setTileEntity(to, copy);
             }
             for (BlockPos from : blocks) world.getChunk(from).setBlockState(from, Blocks.AIR.getDefaultState());
         } finally {
@@ -78,6 +150,12 @@ public final class ShipBuilder {
             world.checkLight(from);
             world.notifyBlockUpdate(from, states.get(i), Blocks.AIR.getDefaultState(), 3);
             world.notifyNeighborsRespectDebug(from, Blocks.AIR, true);
+        }
+        for (BlockPos to : targets) {
+            IBlockState state = world.getBlockState(to);
+            world.checkLight(to);
+            world.notifyBlockUpdate(to, Blocks.AIR.getDefaultState(), state, 3);
+            world.notifyNeighborsRespectDebug(to, state.getBlock(), true);
         }
     }
 }

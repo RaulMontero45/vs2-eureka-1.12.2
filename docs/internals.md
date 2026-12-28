@@ -16,7 +16,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipServer` | The ships of the open world: ticks the core and keeps it informed |
 | `ship.WorldTerrain` | Sends one dimension's chunks to the core and keeps ship chunks loaded |
 | `ship.BlockPhysics` | Shape, weight and friction of every block |
-| `ship.ShipBuilder` | Moves blocks out of the world and into a ship |
+| `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
 | `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
 | `Network` | Carries the core's own packets between server and client |
 | `ship.Ships` | Finds ships and converts places between ship and world |
@@ -83,6 +83,9 @@ These Mixins make it work:
 
 - `PlayerChunkMapInvoker` lets us add players to a shipyard chunk, see the next section.
 
+`ShipBuilder.land` turns a ship back into blocks, like Eureka's `unfillShip`. Unlike Eureka, it refuses when other blocks
+are in the way, so that it never destroys a building.
+
 Minecraft saves shipyard chunks like any others. `ShipSave` stores the rest (position, claim and so on) as the core's
 own data. If that file can't be read, the world refuses to open, because continuing would overwrite it.
 
@@ -148,7 +151,7 @@ Start the client with `-Dvs2port.autotest=true`. It opens a flat world, drops a 
 chest, digs the ground away, closes and reopens the world, then checks
 that the client sees both ships in the right place with a changed block. It saves a picture as
 `screenshots/vs2-ships.png`. Then it plays on the raft: it stands, rides, sneaks, opens the chest, breaks a block and
-places one. With the Eureka port installed, it also takes the helm of a
+places one, also on the turned raft, and then turns it back into blocks with the command. With the Eureka port installed, it also takes the helm of a
 ship with balloons and of a raft on water, and steers both with the real keys. It quits with exit code 0 if everything was right.
 
 ## Making a release

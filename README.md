@@ -19,7 +19,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done, but not tested with several players yet)
 4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
 5. ~~Players can steer ships~~ (done, without engines yet)
-6. A command turns ships back into blocks
+6. ~~A command turns ships back into blocks~~ (done)
 7. Addons get an API (a first version exists, and Eureka uses it) (saving and loading ships already works)
 
 ## Installing
@@ -43,7 +43,10 @@ We found no public license for vs-core, so this project never includes or re-upl
 
 With cheats on, look at a block and run `/vs2 make`. The block becomes a ship and falls if nothing
 holds it up. `/vs2 list` tells where they are. `/vs2 make <x y z> <x y z>` turns everything between
-two corners into one ship, up to 64 blocks on each side. **There is no command yet to turn a ship back into blocks.**
+two corners into one ship, up to 64 blocks on each side.
+
+`/vs2 unmake` turns the ship you look at back into blocks, and `/vs2 unmake <number>` does it for a ship from the list.
+The ship snaps to the nearest quarter turn. If other blocks are in the way, nothing happens and you are told where they are.
 
 ### Steering with Eureka
 

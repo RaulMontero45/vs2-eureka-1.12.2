@@ -18,6 +18,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.api.world.LevelYRange;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.world.VsiPipeline;
@@ -61,6 +62,11 @@ public final class ShipServer {
 
     /** Who steers, by ship. */
     public Map<Long, ShipDriver> getDrivers() { return drivers; }
+
+    void delete(ServerShip ship) {
+        core.deleteShips(ships, List.of(ship));
+        drivers.remove(ship.getId());
+    }
 
     public VsiServerShipWorld getShips() { return ships; }
 
