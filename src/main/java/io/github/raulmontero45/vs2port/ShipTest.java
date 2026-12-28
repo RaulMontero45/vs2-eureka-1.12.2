@@ -2,12 +2,16 @@ package io.github.raulmontero45.vs2port;
 
 import io.github.raulmontero45.vs2port.ship.ShipBuilder;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
+import io.github.raulmontero45.vs2port.client.ShipViewTest;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.BlockTorch;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -18,6 +22,7 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldServer;
 import org.joml.Vector3d;
+import org.joml.primitives.AABBic;
 import org.joml.Vector3i;
 import org.valkyrienskies.core.api.ships.ServerShip;
 
@@ -130,6 +135,31 @@ final class ShipTest {
         ItemStack diamonds = ((TileEntityChest) world.getTileEntity(raftHome.up())).getStackInSlot(5);
         check(diamonds.getItem() == Items.DIAMOND && diamonds.getCount() == 7, "the chest still has its 7 diamonds: " + diamonds);
     }
+
+    /** Server thread. Puts the player in front of the ships and changes a block for the view test to look for. */
+    void prepareView() {
+        world.setBlockState(changedBlock(), Blocks.GOLD_BLOCK.getDefaultState());
+        // A normal chest, to compare the one on the raft with
+        world.setBlockState(new BlockPos(center.getX() - 4, 4, center.getZ() + 1), Blocks.CHEST.getDefaultState());
+        EntityPlayerMP player = world.getMinecraftServer().getPlayerList().getPlayers().get(0);
+        player.capabilities.isFlying = true;
+        player.sendPlayerAbilities();
+        player.connection.setPlayerLocation(center.getX() - 7.5, 7, center.getZ() + 5.5, 180, 40);
+    }
+
+    /** Server thread. Where two opposite corners of each ship are right now, which also gives away a wrong rotation. */
+    Map<Long, ShipViewTest.Corners> corners() {
+        Map<Long, ShipViewTest.Corners> corners = new HashMap<>();
+        for (ServerShip ship : ships.getShips().getAllShips()) {
+            AABBic box = ship.getShipAABB();
+            if (box != null) corners.put(ship.getId(), new ShipViewTest.Corners(ship.getShipToWorld(),
+                new Vector3d(box.minX(), box.minY(), box.minZ()), new Vector3d(box.maxX(), box.maxY(), box.maxZ())));
+        }
+        return corners;
+    }
+
+    /** A corner of the raft's floor. */
+    BlockPos changedBlock() { return raftHome.add(1, 0, 1); }
 
     private Boolean tickSecondVisit() throws Failure {
         if (step == 0) {

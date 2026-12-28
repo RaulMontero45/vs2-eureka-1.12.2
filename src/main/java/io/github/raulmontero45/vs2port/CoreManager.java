@@ -1,10 +1,11 @@
 package io.github.raulmontero45.vs2port;
 
-import io.github.raulmontero45.vs2port.core.CoreHooks;
 import io.github.raulmontero45.vs2port.ship.BlockPhysics;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
+import io.netty.buffer.ByteBuf;
 import java.nio.file.Path;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -12,6 +13,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
@@ -26,13 +28,16 @@ public final class CoreManager {
     private CoreManager() { }
 
     static void start(boolean client, Path configDir) {
-        CoreHooks hooks = new CoreHooks(client, configDir, () -> ships == null ? null : ships.getShips());
+        GameHooks hooks = new GameHooks(client ? new ClientEvents() : null, configDir);
         VsiCoreFactory factory = VsiCoreFactory.getInstance();
         core = client ? factory.newVsCoreClient(hooks) : factory.newVsCoreServer(hooks);
         MinecraftForge.EVENT_BUS.register(new CoreManager());
         VS2Port.LOGGER.info("vs-core started ({})", core.getClass().getName());
-        if (client) ClientEvents.register();
+        Network.register();
+        if (client) ClientEvents.register(core);
     }
+
+    static VsiCore core() { return core; }
 
     /** Null when no world is open. */
     static ShipServer ships() { return ships; }
@@ -45,6 +50,11 @@ public final class CoreManager {
     public static void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
         ShipServer current = ships;
         if (current != null) current.blockChanged(world, pos, before, after);
+    }
+
+    static void receiveFromClient(ByteBuf data, EntityPlayerMP player) {
+        ShipServer current = ships;
+        if (current != null) core.getHooks().onReceiveServer(data, current.wrap(player));
     }
 
     static void stopShips() {
@@ -81,6 +91,16 @@ public final class CoreManager {
     @SubscribeEvent
     public void onChunkUnload(ChunkEvent.Unload event) {
         if (ships != null && !event.getWorld().isRemote) ships.chunkUnloaded(event.getWorld(), event.getChunk().x, event.getChunk().z);
+    }
+
+    @SubscribeEvent
+    public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (ships != null) core.getHooks().afterClientJoinServer(ships.wrap((EntityPlayerMP) event.player));
+    }
+
+    @SubscribeEvent
+    public void onPlayerLeave(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (ships != null) ships.playerLeft((EntityPlayerMP) event.player);
     }
 
     @SubscribeEvent

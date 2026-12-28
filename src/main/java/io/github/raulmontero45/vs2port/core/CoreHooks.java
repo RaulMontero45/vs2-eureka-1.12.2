@@ -42,7 +42,7 @@ public class CoreHooks implements VsiCoreHooksOut {
 
     @Override
     public ShipWorld getCurrentShipClientWorld() {
-        throw new UnsupportedOperationException("Client ships are not ported yet (milestone 3)");
+        throw new UnsupportedOperationException("There is no client here");
     }
 
     @Override public boolean getEnableConnectivity() { return connectivity; }
@@ -66,7 +66,7 @@ public class CoreHooks implements VsiCoreHooksOut {
     @Override public double getLiftMultiplier() { return liftMultiplier; }
     @Override public void setLiftMultiplier(double v) { liftMultiplier = v; }
 
-    /** Networking arrives with milestone 3; until then packets have nowhere to go. */
+    /** Packets have nowhere to go without the game. */
     @Override public void sendToServer(ByteBuf buf) { }
     @Override public void sendToClient(ByteBuf buf, VsiPlayer player) { }
 }

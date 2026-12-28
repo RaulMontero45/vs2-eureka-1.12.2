@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
@@ -40,7 +41,7 @@ public final class ShipServer {
     private final VsiServerShipWorld ships;
     private final Map<String, WorldTerrain> worlds = new HashMap<>();
     private final Set<String> dimensions = new HashSet<>();
-    private final Map<UUID, ShipPlayer> players = new HashMap<>();
+    private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
 
     public ShipServer(VsiCore core, BlockPhysics blocks, WorldServer overworld) {
         this.core = core;
@@ -102,16 +103,21 @@ public final class ShipServer {
         ships.onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimensionId(world), old.type, now.type, old.mass, now.mass);
     }
 
+    /** May be called from any thread. Respawning gives a player a new entity, and then also a new wrapper. */
+    public ShipPlayer wrap(EntityPlayerMP player) {
+        return players.compute(player.getUniqueID(), (id, known) -> known != null && known.player == player ? known : new ShipPlayer(player));
+    }
+
+    public void playerLeft(EntityPlayerMP player) {
+        ships.onDisconnect(wrap(player));
+        players.remove(player.getUniqueID());
+        for (WorldTerrain terrain : worlds.values()) terrain.hideFrom(player);
+    }
+
     public void tickStart() {
-        Map<UUID, ShipPlayer> online = new HashMap<>();
-        for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
-            ShipPlayer known = players.get(player.getUniqueID());
-            // Respawning gives a player a new entity
-            online.put(player.getUniqueID(), known != null && known.player == player ? known : new ShipPlayer(player));
-        }
-        players.clear();
-        players.putAll(online);
-        ships.setPlayers(new HashSet<VsiPlayer>(online.values()));
+        Set<VsiPlayer> online = new HashSet<>();
+        for (EntityPlayerMP player : server.getPlayerList().getPlayers()) online.add(wrap(player));
+        ships.setPlayers(online);
         pipeline.preTickGame();
     }
 
@@ -128,12 +134,23 @@ public final class ShipServer {
         }
         for (VsiChunkUnwatchTask task : tasks.getUnwatchTasks()) {
             WorldTerrain terrain = worlds.get(task.getDimensionId());
-            if (terrain != null && task.getShouldUnload()) terrain.unwant(task.getChunkX(), task.getChunkZ());
+            if (terrain != null) {
+                for (VsiPlayer player : task.getPlayersNeedUnwatching()) {
+                    terrain.hide(task.getChunkX(), task.getChunkZ(), ((ShipPlayer) player).player);
+                }
+                if (task.getShouldUnload()) terrain.unwant(task.getChunkX(), task.getChunkZ());
+            }
             unwatched.add(task);
         }
         for (Map.Entry<String, WorldTerrain> entry : worlds.entrySet()) {
             List<VsiTerrainUpdate> updates = entry.getValue().collectUpdates();
             if (!updates.isEmpty()) ships.addTerrainUpdates(entry.getKey(), updates);
+        }
+        // Only now, because collecting the updates has loaded the chunks
+        for (VsiChunkWatchTask task : watched) {
+            for (VsiPlayer player : task.getPlayersNeedWatching()) {
+                worlds.get(task.getDimensionId()).show(task.getChunkX(), task.getChunkZ(), ((ShipPlayer) player).player);
+            }
         }
         ships.setExecutedChunkWatchTasks(watched, unwatched);
         pipeline.postTickGame();

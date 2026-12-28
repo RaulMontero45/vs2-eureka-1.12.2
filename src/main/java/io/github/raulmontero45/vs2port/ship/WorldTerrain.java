@@ -1,12 +1,15 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import io.github.raulmontero45.vs2port.mixin.PlayerChunkMapInvoker;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -56,6 +59,24 @@ final class WorldTerrain {
         if (!wanted.remove(ChunkPos.asLong(x, z))) return;
         Chunk chunk = world.getChunkProvider().loadedChunks.get(ChunkPos.asLong(x, z));
         if (chunk != null) world.getChunkProvider().queueUnload(chunk);
+    }
+
+    /** From now on the game itself sends the player this chunk and everything that changes in it. */
+    void show(int x, int z, EntityPlayerMP player) {
+        // The player may have changed dimension since the core asked for this
+        if (player.world != world || player.hasDisconnected()) return;
+        PlayerChunkMapEntry entry = ((PlayerChunkMapInvoker) world.getPlayerChunkMap()).vs2port$getOrCreateEntry(x, z);
+        if (!entry.containsPlayer(player)) entry.addPlayer(player);
+    }
+
+    void hide(int x, int z, EntityPlayerMP player) {
+        PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(x, z);
+        if (entry != null) entry.removePlayer(player);
+    }
+
+    /** The game only cleans up the chunks around a player who leaves, not those of ships. */
+    void hideFrom(EntityPlayerMP player) {
+        for (long key : wanted) hide(x(key), z(key), player);
     }
 
     /** What changed since the last call. */

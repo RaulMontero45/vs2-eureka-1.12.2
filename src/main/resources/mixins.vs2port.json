@@ -6,7 +6,11 @@
   "minVersion": "0.8",
   "mixins": [
     "ChunkMixin",
-    "ChunkProviderServerMixin"
+    "ChunkProviderServerMixin",
+    "PlayerChunkMapInvoker"
+  ],
+  "client": [
+    "client.RenderGlobalMixin"
   ],
   "injectors": {
     "defaultRequire": 1

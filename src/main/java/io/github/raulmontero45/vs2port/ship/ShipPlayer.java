@@ -9,9 +9,9 @@ import org.valkyrienskies.core.internal.world.VsiPlayer;
 import org.valkyrienskies.core.internal.world.VsiPlayerState;
 
 /** A player, as vs-core sees one. Two are equal when they stand for the same person. */
-final class ShipPlayer implements VsiPlayer {
+public final class ShipPlayer implements VsiPlayer {
 
-    final EntityPlayerMP player;
+    public final EntityPlayerMP player;
     private final Set<Long> forceWatching = new HashSet<>();
 
     ShipPlayer(EntityPlayerMP player) {

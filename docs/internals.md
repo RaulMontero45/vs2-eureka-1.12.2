@@ -18,10 +18,14 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.BlockPhysics` | Shape, weight and friction of every block |
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship |
 | `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
-| `mixin.*` | The two places where Minecraft itself has to change, see below |
-| `core.CoreHooks` | Answers vs-core's questions about the game (config folder, side, settings) |
+| `Network` | Carries the core's own packets between server and client |
+| `client.ShipClient` | The ships as the player's game knows them |
+| `client.ShipRenderer` | Draws the ships |
+| `client.ShipBlockListener` | Tells the renderer which blocks changed |
+| `mixin.*` | The places where Minecraft itself has to change, see below |
+| `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand` | `/vs2` |
-| `ShipTest`, `AutoTest` | The in-game test |
+| `ShipTest`, `client.ShipViewTest`, `AutoTest` | The in-game test |
 
 `core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
 if it passes, the problem is on the Minecraft side.
@@ -55,13 +59,32 @@ A ship's blocks are ordinary blocks in ordinary chunks, stored far away from whe
 claim". `ship.getTransform()` converts between the two places. That area is called the shipyard, and
 `core.isChunkInShipyard` recognizes it.
 
-Two Mixins make this work:
+These Mixins make it work:
 
 - `ChunkProviderServerMixin` makes new shipyard chunks empty instead of generating terrain there.
 - `ChunkMixin` reports every block change to the core, and keeps trees and structures out of the shipyard.
 
+- `PlayerChunkMapInvoker` lets us add players to a shipyard chunk, see the next section.
+
 Minecraft saves shipyard chunks like any others. `ShipSave` stores the rest (position, claim and so on) as the core's
 own data. If that file can't be read, the world refuses to open, because continuing would overwrite it.
+
+## What players see
+
+Two things reach the client separately:
+
+- **Positions** travel in the core's own packets. `Network` carries them without looking inside. The client has its own
+  ship world (`ShipClient`), which needs `tickNetworking` and `postTick` every tick, and `updateRenderTransforms` every
+  frame to move ships smoothly between ticks.
+- **Blocks** travel as normal Minecraft chunks. The core says which player should see which ship chunk (the watch tasks),
+  and we add that player to the chunk's `PlayerChunkMapEntry`. From then on Minecraft sends the chunk and every change.
+
+Minecraft only draws chunks around the player, so `ShipRenderer` draws ships itself. It turns each 16x16x16 part into
+vertex buffers once, and rebuilds a part only when a block or light in it changes. `RenderGlobalMixin` calls it once per
+block layer, right after the world's own blocks. Shipyard coordinates are in the millions, too large for the graphics
+card's floats, so the matrix for each part is calculated in doubles first.
+
+Ships use the light at the place where their blocks are stored, so they are always lit as if under open sky.
 
 ## Block weights
 
@@ -72,4 +95,6 @@ Fences and other blocks that change shape with their neighbors use their unconne
 ## Testing in game
 
 Start the client with `-Dvs2port.autotest=true`. It opens a flat world, drops a stone block and a small raft with a full
-chest, digs the ground away, closes and reopens the world, and quits with exit code 0 if everything was right.
+chest, digs the ground away, closes and reopens the world, then checks
+that the client sees both ships in the right place with a changed block. It saves a picture as
+`screenshots/vs2-ships.png` and quits with exit code 0 if everything was right.
