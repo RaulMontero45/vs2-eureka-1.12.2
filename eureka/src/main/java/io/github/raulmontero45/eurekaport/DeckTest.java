@@ -259,6 +259,8 @@ public final class DeckTest implements AutoTest.Step {
                 if (answer == null || ticks < 10) return null;
                 ask((world, server) -> {
                     EntityPlayerMP back = new EntityPlayerMP(server.server, world, server.getGameProfile(), new net.minecraft.server.management.PlayerInteractionManager(world));
+                    // The new player took over the real one's advancements, but has no connection to tell anyone about them
+                    server.getAdvancements().setPlayer(server);
                     back.readFromNBT(saved);
                     Vec3d at = ShipApi.toShip(ShipApi.shipAt(world, deck), back.getPositionVector()).subtract(new Vec3d(deck));
                     say(at.distanceTo(new Vec3d(0.5, 1, 0.5)) < 0.5, "who comes back is on the ship again, at " + at);

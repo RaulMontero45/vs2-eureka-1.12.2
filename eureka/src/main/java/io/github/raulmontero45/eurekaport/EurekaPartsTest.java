@@ -282,7 +282,9 @@ public final class EurekaPartsTest implements AutoTest.Step {
                 hold(mc.gameSettings.keyBindSneak, true);
                 return next("every recipe works, and cruising survives saving");
             case 17:
-                if (ticks == 5) use(deck.add(HELM));
+                // Not before the hands are empty here too, however long a busy server takes
+                if (ticks == 5 && (answer == null || !player.getHeldItemMainhand().isEmpty() || !player.getHeldItemOffhand().isEmpty())) ticks--;
+                else if (ticks == 5) use(deck.add(HELM));
                 if (ticks < 15 || !(mc.currentScreen instanceof HelmScreen)) return wait("sneaking does not open the helm's menu");
                 hold(mc.gameSettings.keyBindSneak, false);
                 press(HelmMenu.ALIGN);
