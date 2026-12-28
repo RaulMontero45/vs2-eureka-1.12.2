@@ -7,7 +7,8 @@ plugins {
 group = root_package
 
 base {
-    archivesName = mod_id
+    // Early mods load in file name order, and our Kotlin has to load before Forgelin's older one. See EarlyLoader
+    archivesName = "0-$mod_id"
 }
 
 def accessTransformerNames = access_transformers.tokenize()
@@ -77,7 +78,26 @@ repositories {
     mavenCentral()
 }
 
+// Open source libraries that vs-core needs and Cleanroom lacks. They go inside our jar, see THIRD_PARTY.md
+configurations {
+    bundled {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
 dependencies {
+    bundled 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    bundled 'org.jetbrains.kotlin:kotlin-reflect:2.1.0'
+    bundled 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3'
+    bundled 'com.fasterxml.jackson.core:jackson-core:2.14.0'
+    bundled 'com.fasterxml.jackson.core:jackson-databind:2.14.0'
+    bundled 'com.fasterxml.jackson.core:jackson-annotations:2.14.0'
+    bundled 'com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.14.0'
+    bundled 'com.fasterxml.jackson.module:jackson-module-kotlin:2.14.0'
+    bundled 'org.joml:joml-primitives:1.10.0'
+    bundled 'javax.inject:javax.inject:1'
+
     implementation cleanroom.userdev(cleanroom_version) {
         accessTransformers.from(accessTransformerNames.collect { "src/main/resources/META-INF/$it" })
     }
@@ -121,7 +141,40 @@ tokenEnvoy {
     set file('tokens.properties')
 }
 
+// Several libraries list their services in a file with the same name, so join those files
+def bundledServices = tasks.register('bundledServices') {
+    def jars = files(configurations.bundled)
+    def output = layout.buildDirectory.dir('bundledServices')
+    inputs.files(jars)
+    outputs.dir(output)
+    doLast {
+        def services = [:].withDefault { new TreeSet<String>() }
+        jars.each { file ->
+            new java.util.zip.ZipFile(file).withCloseable { zip ->
+                zip.entries().findAll { !it.directory && it.name.startsWith('META-INF/services/') }.each { entry ->
+                    services[entry.name].addAll(zip.getInputStream(entry).getText('UTF-8').readLines()*.trim().findAll { it && !it.startsWith('#') })
+                }
+            }
+        }
+        def dir = output.get().asFile
+        dir.deleteDir()
+        dir.mkdirs()
+        services.each { name, lines ->
+            def target = new File(dir, name)
+            target.parentFile.mkdirs()
+            target.setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+
 jar {
+    from(bundledServices)
+    from('THIRD_PARTY.md') { into 'META-INF' }
+    from({ configurations.bundled.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/services/**', 'META-INF/versions/**', 'META-INF/maven/**', '**/module-info.class'
+        // Jackson's copies of the Apache license and its notices
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
     manifest {
         if (accessTransformerNames) {
             attributes 'FMLAT': accessTransformerNames.join(' ')

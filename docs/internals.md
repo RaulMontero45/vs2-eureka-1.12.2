@@ -10,6 +10,8 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | Class | Job |
 |---|---|
 | `VS2Port` | Mod entry point. Checks that vs-core is there; must not reference its classes |
+| `EarlyLoader` | Gets our jar, and the Kotlin in it, loaded before Forgelin's |
+| `StartupErrorScreen` | Explains installation mistakes to players |
 | `CoreManager` | Creates the single `VsiCore` and runs work on the server tick |
 | `core.CoreHooks` | Answers vs-core's questions about the game (config folder, side, settings) |
 | `core.DropTest` | The physics test |
@@ -17,6 +19,13 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 
 Classes in the `core` package contain no Minecraft code, so `core-check` can compile and run them alone.
 If something breaks, run `core-check` first: if it passes, the problem is on the Minecraft side.
+
+## Kotlin and Forgelin
+
+vs-core needs Kotlin 2.1 and crashes on the 1.3.50 in the original Forgelin. Newer Kotlin still runs older Kotlin code, so
+our jar brings 2.1 and has to load first. Cleanroom adds jars that have a loading plugin before all others, and sorts
+each group by file name. Forgelin has such a plugin, so ours has one too (`EarlyLoader`) and a name starting with `0-`.
+At startup `VS2Port` checks which Kotlin won.
 
 ## Driving vs-core
 

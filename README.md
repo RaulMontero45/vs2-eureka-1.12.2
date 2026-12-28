@@ -16,17 +16,28 @@ Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Installing
 
-Not ready for players yet. When it is, you will need Cleanroom, Forgelin, this mod, and **vs-core**.
+There is nothing to play with yet, only the `/vs2test` physics test. To try it, install
+[Cleanroom](https://github.com/CleanroomMC/Cleanroom) (tested with 0.7.21-alpha) and put these in your `mods` folder:
 
-vs-core is the Valkyrien Skies team's physics core. We found no public license for it, so this project never includes
-or re-uploads it. The original files are on the team's own Maven, version `1.1.0+2d6eb6ff55`:
+1. This mod. **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
+2. The four **vs-core** jars, version `1.1.0+2d6eb6ff55`, from the Valkyrien Skies team's own Maven:
+   [impl](https://maven.valkyrienskies.org/org/valkyrienskies/core/impl/1.1.0%2B2d6eb6ff55/impl-1.1.0%2B2d6eb6ff55.jar),
+   [internal](https://maven.valkyrienskies.org/org/valkyrienskies/core/internal/1.1.0%2B2d6eb6ff55/internal-1.1.0%2B2d6eb6ff55.jar),
+   [api](https://maven.valkyrienskies.org/org/valkyrienskies/core/api/1.1.0%2B2d6eb6ff55/api-1.1.0%2B2d6eb6ff55.jar),
+   [util](https://maven.valkyrienskies.org/org/valkyrienskies/core/util/1.1.0%2B2d6eb6ff55/util-1.1.0%2B2d6eb6ff55.jar)
+3. [Fugue](https://github.com/CleanroomMC/Fugue/releases) and [Scalar](https://github.com/CleanroomMC/Scalar/releases),
+   which Cleanroom asks every player to install.
 
-- [impl](https://maven.valkyrienskies.org/org/valkyrienskies/core/impl/1.1.0%2B2d6eb6ff55/impl-1.1.0%2B2d6eb6ff55.jar)
-- [internal](https://maven.valkyrienskies.org/org/valkyrienskies/core/internal/1.1.0%2B2d6eb6ff55/internal-1.1.0%2B2d6eb6ff55.jar)
-- [api](https://maven.valkyrienskies.org/org/valkyrienskies/core/api/1.1.0%2B2d6eb6ff55/api-1.1.0%2B2d6eb6ff55.jar)
-- [util](https://maven.valkyrienskies.org/org/valkyrienskies/core/util/1.1.0%2B2d6eb6ff55/util-1.1.0%2B2d6eb6ff55.jar)
+We found no public license for vs-core, so this project never includes or re-uploads it.
 
-Loading these from the `mods` folder is untested, and so is running with Forgelin.
+### Forgelin
+
+This mod contains the Kotlin it needs, so it doesn't require Forgelin. If another mod does, the original
+[Forgelin 1.8.4](https://www.curseforge.com/minecraft/mc-mods/shadowfacts-forgelin) works alongside it, but Cleanroom
+blocks it by default. To allow it, start the game once, then remove the line
+`net.shadowfacts.forgelin.preloader.ForgelinPlugin` from `config/forge_early.cfg`.
+
+Forgelin-Continuous, which Cleanroom recommends instead, has not been tested with this mod.
 
 ## Developing
 
@@ -46,6 +57,7 @@ not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JV
 
 ## Credits and license
 
-Valkyrien Skies 2 and vs-core are by the Valkyrien Skies team. The code in this repository is licensed under
+Valkyrien Skies 2 and vs-core are by the Valkyrien Skies team. The mod jar also contains a few open source libraries,
+listed in [THIRD_PARTY.md](THIRD_PARTY.md). The code in this repository is licensed under
 [LGPL-3.0](LICENSE), like Valkyrien Skies 2. The project started from
 [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate).
