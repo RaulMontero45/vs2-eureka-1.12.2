@@ -2,6 +2,9 @@ package io.github.raulmontero45.vs2port;
 
 import io.github.raulmontero45.vs2port.client.ShipPlayTest;
 import io.github.raulmontero45.vs2port.client.ShipViewTest;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -56,11 +59,16 @@ public final class AutoTest {
             } catch (InterruptedException e) {
                 return;
             }
-            System.err.println("[autotest] FAILED: stuck " + (exiting ? "while closing" : "for " + MAX_SECONDS + " seconds") + ". What every thread does:");
-            Thread.getAllStackTraces().forEach((thread, stack) -> {
-                System.err.println("[stuck] " + thread.getName() + " " + thread.getState());
-                for (StackTraceElement line : stack) System.err.println("[stuck]     " + line);
-            });
+            // Not to the log, which is already closed when the game is closing
+            try (PrintStream out = new PrintStream(new FileOutputStream("vs2-stuck.txt"))) {
+                out.println("Stuck " + (exiting ? "while closing" : "for " + MAX_SECONDS + " seconds") + ". What every thread does:");
+                Thread.getAllStackTraces().forEach((thread, stack) -> {
+                    out.println(thread.getName() + " " + thread.getState());
+                    for (StackTraceElement line : stack) out.println("    " + line);
+                });
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
             Runtime.getRuntime().halt(2);
         }, "VS2 autotest watchdog");
         watchdog.setDaemon(true);
@@ -124,6 +132,8 @@ public final class AutoTest {
             }
             VS2Port.LOGGER.info("[autotest] {}", result ? "PASSED" : "FAILED");
             exiting = true;
+            // Like a player who quits: this waits until the world is saved. Without it, the game would save it on two threads at once
+            mc.loadWorld(null);
             FMLCommonHandler.instance().exitJava(result ? 0 : 1, false);
         }
     }
