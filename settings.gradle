@@ -9,4 +9,6 @@ pluginManagement {
 
 plugins {
     id 'com.cleanroommc.cleanroomgradle.settings' version '0.22.0'
+    // Downloads the Java 8 that one build step needs, if the computer doesn't have it
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
