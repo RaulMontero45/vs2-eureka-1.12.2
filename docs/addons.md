@@ -7,9 +7,8 @@ says what it does and on which side it works. It is still early, so it may chang
 ## Setting up
 
 Start from [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate) and put the VS2 port's jar from the
-[Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases) into `libs`. The API came
-after version `0.1.0-alpha`, so until there is a newer release, build the jar yourself with `gradlew build`. Then add this to
-`build.gradle`:
+[Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases) into `libs`. You need
+version `0.2.0-alpha` or later. Then add this to `build.gradle`:
 
 ```groovy
 repositories {

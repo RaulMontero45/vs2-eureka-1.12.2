@@ -28,7 +28,7 @@ This is for testing only, so use a new world. Install
 [Cleanroom](https://github.com/CleanroomMC/Cleanroom) (tested with 0.7.21-alpha) and put these in your `mods` folder:
 
 1. This mod, from the [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases). **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
-   For steering, also take the Eureka port from there. Release 0.1.0-alpha does not have it yet.
+   For steering, also take the Eureka port (`eurekaport-….jar`) from there.
 2. The four **vs-core** jars, version `1.1.0+2d6eb6ff55`, from the Valkyrien Skies team's own Maven:
    [impl](https://maven.valkyrienskies.org/org/valkyrienskies/core/impl/1.1.0%2B2d6eb6ff55/impl-1.1.0%2B2d6eb6ff55.jar),
    [internal](https://maven.valkyrienskies.org/org/valkyrienskies/core/internal/1.1.0%2B2d6eb6ff55/internal-1.1.0%2B2d6eb6ff55.jar),
