@@ -4,6 +4,7 @@ import io.github.raulmontero45.eurekaport.AssembleTest;
 import io.github.raulmontero45.eurekaport.ClimateTest;
 import io.github.raulmontero45.eurekaport.DeckTest;
 import io.github.raulmontero45.eurekaport.SubmarineTest;
+import io.github.raulmontero45.eurekaport.TwoPlayersServer;
 import io.github.raulmontero45.eurekaport.EurekaPartsTest;
 import io.github.raulmontero45.eurekaport.EurekaPort;
 import io.github.raulmontero45.eurekaport.HelmBlock;
@@ -31,6 +32,7 @@ public final class EurekaClient {
         if (AutoTest.HOST > 0 || AutoTest.JOIN > 0) {
             // These need a second game
             AutoTest.MORE.add(TwoPlayersTest::new);
+            if (AutoTest.HOST > 0) TwoPlayersServer.register();
             return;
         }
         AutoTest.MORE.add(() -> new ShipDriveTest(false));

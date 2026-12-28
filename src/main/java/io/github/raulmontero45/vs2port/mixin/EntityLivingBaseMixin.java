@@ -3,7 +3,6 @@ package io.github.raulmontero45.vs2port.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
-import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -48,14 +47,6 @@ public abstract class EntityLivingBaseMixin {
     private void vs2port$leaveSeat(Entity vehicle, CallbackInfo ci) {
         if (!(vehicle instanceof ShipSeat)) return;
         ((Entity) (Object) this).setPositionAndUpdate(vehicle.posX, vehicle.posY + 0.05, vehicle.posZ);
-        ci.cancel();
-    }
-
-    /** Who stands on a ship moves with it, see ShipDragger. */
-    @Inject(method = "setPositionAndRotationDirect", at = @At("HEAD"), cancellable = true)
-    private void vs2port$stayOnShip(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport, CallbackInfo ci) {
-        if (((ShipRider) this).vs2port$getSpot() == null) return;
-        ((Entity) (Object) this).rotationPitch = pitch;
         ci.cancel();
     }
 }

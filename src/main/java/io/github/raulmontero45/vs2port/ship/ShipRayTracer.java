@@ -22,7 +22,8 @@ public final class ShipRayTracer {
         // This is one of the searches below, or something that belongs to a ship already
         if (CoreManager.isShipyard(MathHelper.floor(from.x) >> 4, MathHelper.floor(from.z) >> 4)) return hit;
         double best = hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK ? hit.hitVec.squareDistanceTo(from) : Double.MAX_VALUE;
-        for (Ship ship : Ships.touching(world, new AxisAlignedBB(from, to))) {
+        // The shorter constructor with two Vec3d is missing on dedicated servers
+        for (Ship ship : Ships.touching(world, new AxisAlignedBB(from.x, from.y, from.z, to.x, to.y, to.z))) {
             RayTraceResult onShip = world.rayTraceBlocks(Ships.transform(Ships.worldToShip(ship), from),
                 Ships.transform(Ships.worldToShip(ship), to), liquids, skipSoft, false);
             if (onShip == null || onShip.typeOfHit != RayTraceResult.Type.BLOCK) continue;

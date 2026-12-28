@@ -245,6 +245,12 @@ ship with balloons and of a raft on water, and steers both with the real keys. T
 uses each: menus, engine, anchor, redstone, recipes, a pig that walks on deck, and so on. It quits with exit code 0 if everything was right.
 For two players, start one game with `-Dvs2port.autotest.host=25599` as well, and a second one, in another folder and with
 another name, with `-Dvs2port.autotest.join=25599`. Both must pass. See `TwoPlayersTest`.
+For a dedicated server, start that with `-Dvs2port.autotest.server=true` and `online-mode=false`. Both games then join its
+port, one of them with `-Dvs2port.autotest.lead=true`.
+
+Some of Minecraft's methods only exist in the client, for example `new AxisAlignedBB(Vec3d, Vec3d)`. They compile, work in
+singleplayer and crash a dedicated server. Look for `@SideOnly(Side.CLIENT)` before you use or change a method outside the
+`client` packages.
 
 Add `-Dvs2port.autotest.only=2` to run only the third of the Eureka port's tests. For the assembling test, which is `3`,
 `-Dvs2port.assembletest=0-3` picks some of its seven situations.

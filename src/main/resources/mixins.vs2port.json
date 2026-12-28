@@ -44,6 +44,7 @@
   "client": [
     "client.ActiveRenderInfoMixin",
     "client.BlockLiquidMixin",
+    "client.EntityLivingBaseClientMixin",
     "client.EntityOtherPlayerMPMixin",
     "client.EntityRendererMixin",
     "client.NetHandlerPlayClientMixin",

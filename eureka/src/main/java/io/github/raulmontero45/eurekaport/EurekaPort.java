@@ -55,6 +55,7 @@ public class EurekaPort {
         Helms.register();
         MinecraftForge.EVENT_BUS.register(this);
         if (event.getSide().isClient()) EurekaClient.register();
+        else if (Boolean.getBoolean("vs2port.autotest.server")) TwoPlayersServer.register();
     }
 
     @SubscribeEvent

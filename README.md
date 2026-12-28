@@ -88,7 +88,8 @@ in again. VS2 calls this experimental.
 
 ### Known gaps
 
-- Playing with two people works in a world that is opened for others. Dedicated servers are not tested yet.
+- Playing together is tested with two people, on a dedicated server and in a world that is opened for others. A server
+  needs the same jars in its `mods` folder as the players.
 - The first player who joins an opened world may be sent away with "Can't serialize unregistered packet". Joining again
   works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2

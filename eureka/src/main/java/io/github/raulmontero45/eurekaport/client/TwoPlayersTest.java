@@ -1,44 +1,36 @@
 package io.github.raulmontero45.eurekaport.client;
 
-import io.github.raulmontero45.eurekaport.BalloonBlock;
-import io.github.raulmontero45.eurekaport.HelmBlock;
 import io.github.raulmontero45.vs2port.AutoTest;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
 import java.io.IOException;
 import java.net.InetAddress;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.world.WorldServer;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /**
  * Two games, one ship. One game opens its world for others with -Dvs2port.autotest.host=PORT, the other joins it with
- * -Dvs2port.autotest.join=PORT. The host tells the guest over chat what to do, and both watch where they see each other.
+ * -Dvs2port.autotest.join=PORT. On a dedicated server both join, and one leads with -Dvs2port.autotest.lead=true. The host
+ * or leader tells the guest over chat what to do, and both watch where they see each other.
  */
 public final class TwoPlayersTest implements AutoTest.Step {
 
     private static final int MAX_TICKS = 300;
-    private static final boolean GUEST = AutoTest.JOIN > 0;
+    private static final boolean GUEST = AutoTest.JOIN > 0 && !Boolean.getBoolean("vs2port.autotest.lead");
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private final Queue<String> heard = new ConcurrentLinkedQueue<>();
@@ -57,12 +49,10 @@ public final class TwoPlayersTest implements AutoTest.Step {
     public TwoPlayersTest() { MinecraftForge.EVENT_BUS.register(this); }
 
     @SubscribeEvent
-    public void onChat(ServerChatEvent event) { if (!GUEST && event.getMessage().startsWith("?")) heard.add(event.getMessage()); }
-
-    @SubscribeEvent
     public void onChat(ClientChatReceivedEvent event) {
         String text = event.getMessage().getUnformattedText();
-        if (GUEST && text.startsWith("!")) heard.add(text);
+        if (GUEST ? text.startsWith("!") : text.startsWith("!made")) heard.add(text);
+        else if (!GUEST && text.startsWith("<Guest> ?")) heard.add(text.substring(8));
     }
 
     @Override
@@ -177,7 +167,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
     // The host
 
     private Boolean host() {
-        IntegratedServer server = mc.getIntegratedServer();
+        int players = mc.getConnection().getPlayerInfoMap().size();
         String answer = heard.poll();
         if (answer != null) VS2Port.LOGGER.info("[two players test] {}", answer);
         if (answer != null && answer.contains("WRONG")) failures += "\n" + answer;
@@ -185,15 +175,19 @@ public final class TwoPlayersTest implements AutoTest.Step {
         Vec3d at = ship == null ? null : new Vec3d(ship.getTransform().getPositionInWorld().x(), ship.getTransform().getPositionInWorld().y(), ship.getTransform().getPositionInWorld().z());
         switch (step) {
             case 0:
-                server.addScheduledTask(this::open);
+                if (AutoTest.HOST > 0) mc.getIntegratedServer().addScheduledTask(this::open);
                 return next();
             case 1:
                 // The other game may still be starting
-                if (server.getPlayerList().getCurrentPlayerCount() < 2) return ticks > 3000 ? end("nobody joined") : null;
+                if (players < 2) return ticks > 3000 ? end("nobody joined") : null;
                 if (ticks % 20 != 0 || other() == null) return null;
-                server.addScheduledTask(() -> build(server.getWorld(0)));
+                mc.player.sendChatMessage("#build");
                 return next();
             case 2:
+                if (answer != null && answer.startsWith("!made")) {
+                    String[] words = answer.split(" ");
+                    helm = new BlockPos(Integer.parseInt(words[1]), Integer.parseInt(words[2]), Integer.parseInt(words[3]));
+                }
                 if (ticks < 60 || ship == null) return late("the host has no ship");
                 order("!helm " + helm.getX() + " " + helm.getY() + " " + helm.getZ());
                 return next();
@@ -204,16 +198,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
                     ticks = 30;
                     return ++steering > 5 ? end("the guest sees no ship") : null;
                 }
-                server.addScheduledTask(() -> {
-                    for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
-                        boolean own = player.getName().equals(mc.player.getName());
-                        Vec3d deck = ShipApi.toWorld(player.world, new Vec3d(helm).add(own ? 0.5 : -0.5, 0.2, 2.5));
-                        player.capabilities.isFlying = false;
-                        player.sendPlayerAbilities();
-                        player.connection.setPlayerLocation(deck.x, deck.y, deck.z, 180, 20);
-                        if (!own) player.setHeldItem(EnumHand.MAIN_HAND, new ItemStack(Blocks.STONE));
-                    }
-                });
+                mc.player.sendChatMessage("#place");
                 return next();
             case 4:
                 if (ticks < 60) return null;
@@ -271,7 +256,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 order("!leave");
                 return next();
             case 12:
-                if (server.getPlayerList().getCurrentPlayerCount() > 1) return late("the guest did not leave");
+                if (players > 1) return late("the guest did not leave");
                 if (ticks < 20) return null;
                 takeHelm();
                 return next();
@@ -282,7 +267,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 note(String.format("the ship went %.1f blocks without the guest", at.distanceTo(from)));
                 return next();
             case 14:
-                if (server.getPlayerList().getCurrentPlayerCount() < 2 || other() == null) return ticks > 1200 ? end("the guest did not come back") : null;
+                if (players < 2 || other() == null) return ticks > 1200 ? end("the guest did not come back") : null;
                 return next();
             case 15: {
                 // At once, because the host sits where the guest was, and players push each other away
@@ -316,27 +301,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
         VS2Port.LOGGER.info("[two players test] waiting for the guest");
     }
 
-    private void build(WorldServer world) {
-        BlockPos middle = world.getTopSolidOrLiquidBlock(new BlockPos(100, 0, 100)).up(6);
-        for (BlockPos pos : BlockPos.getAllInBox(middle.add(-2, 0, -2), middle.add(2, 0, 2))) world.setBlockState(pos, Blocks.PLANKS.getDefaultState());
-        BlockPos wheel = middle.add(0, 1, -1);
-        world.setBlockState(wheel, HelmBlock.OAK.getDefaultState().withProperty(HelmBlock.FACING, EnumFacing.SOUTH));
-        for (int x = -2; x <= 2; x += 4) world.setBlockState(middle.add(x, 1, -2), BalloonBlock.PLAIN.getDefaultState());
-        for (int x = -2; x <= 2; x += 4) world.setBlockState(middle.add(x, 1, -1), BalloonBlock.PLAIN.getDefaultState());
-        List<BlockPos> blocks = new ArrayList<>();
-        for (BlockPos pos : BlockPos.getAllInBox(middle.add(-2, 0, -2), middle.add(2, 1, 2))) blocks.add(pos.toImmutable());
-        Ship ship = ShipApi.makeShip(world, blocks);
-        for (EntityPlayerMP player : mc.getIntegratedServer().getPlayerList().getPlayers()) {
-            player.capabilities.isFlying = true;
-            player.sendPlayerAbilities();
-            player.connection.setPlayerLocation(middle.getX() + 0.5, middle.getY() + 6, middle.getZ() + 1.5, 180, 20);
-        }
-        helm = new BlockPos(ShipApi.toShip(ship, new Vec3d(wheel).add(0.5, 0.5, 0.5)));
-    }
-
-    private void order(String text) {
-        mc.getIntegratedServer().addScheduledTask(() -> mc.getIntegratedServer().getPlayerList().sendMessage(new TextComponentString(text)));
-    }
+    private void order(String text) { mc.player.sendChatMessage("#say " + text); }
 
     private void note(String text) {
         VS2Port.LOGGER.info("[two players test] {}", text);
