@@ -121,3 +121,9 @@ chest, digs the ground away, closes and reopens the world, then checks
 that the client sees both ships in the right place with a changed block. It saves a picture as
 `screenshots/vs2-ships.png`. Then it plays on the raft: it stands, rides, sneaks, opens the chest, breaks a block and
 places one. It quits with exit code 0 if everything was right.
+
+## Making a release
+
+The version comes from the git tag. Tag the commit (such as `0.1.0-alpha`), run `gradlew build`, test the jar in a normal
+player install, then push the tag and attach that same jar to a GitHub release. Attach only the jar without `-mcp`,
+`-sources` or `-javadoc` in its name, and never the vs-core jars.
