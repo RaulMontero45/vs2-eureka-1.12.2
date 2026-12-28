@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.client;
 
+import io.github.raulmontero45.vs2port.ship.ShipDragger;
 import java.net.SocketAddress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetHandlerPlayClient;
@@ -51,6 +52,7 @@ public final class ShipClient {
         SocketAddress server = connection.getNetworkManager().getRemoteAddress();
         current.tickNetworking(server);
         current.postTick();
+        ShipDragger.carryAll(mc.world);
     }
 
     /** Moves the ships smoothly between two ticks. Called before each frame. */

@@ -37,10 +37,10 @@ public final class CoreManager {
         if (client) ClientEvents.register(core);
     }
 
-    static VsiCore core() { return core; }
+    public static VsiCore core() { return core; }
 
     /** Null when no world is open. */
-    static ShipServer ships() { return ships; }
+    public static ShipServer ships() { return ships; }
 
     /** True for the far-away chunks where the blocks of ships are kept. */
     public static boolean isShipyard(int chunkX, int chunkZ) {

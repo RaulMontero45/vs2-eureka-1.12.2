@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.client.ShipPlayTest;
 import io.github.raulmontero45.vs2port.client.ShipViewTest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -22,6 +23,7 @@ public final class AutoTest {
     private volatile ShipTest test;
     private volatile ShipViewTest view;
     private volatile ShipTest viewed;
+    private ShipPlayTest play;
     private volatile Boolean result;
 
     static void register() {
@@ -52,12 +54,21 @@ public final class AutoTest {
             if (visit == 1) mc.getSaveLoader().deleteWorldDirectory(WORLD);
             WorldSettings settings = new WorldSettings(0, GameType.CREATIVE, false, false, WorldType.FLAT);
             mc.launchIntegratedServer(WORLD, WORLD, visit == 1 ? settings.enableCommands() : null);
-        } else if (inWorld && test == null && view == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
+        } else if (inWorld && test == null && view == null && play == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
             boolean second = visit == 2;
             test = new ShipTest(mc.getIntegratedServer(), second);
         } else if (view != null) {
             result = view.tick();
-            if (result != null) view = null;
+            if (result != null) {
+                view = null;
+                if (result) {
+                    result = null;
+                    play = new ShipPlayTest(viewed.raftFloor());
+                }
+            }
+        } else if (play != null) {
+            result = play.tick();
+            if (result != null) play = null;
         }
         if (result != null) {
             if (result && visit == 1) {

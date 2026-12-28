@@ -158,6 +158,8 @@ final class ShipTest {
         return corners;
     }
 
+    BlockPos raftFloor() { return raftHome; }
+
     /** A corner of the raft's floor. */
     BlockPos changedBlock() { return raftHome.add(1, 0, 1); }
 

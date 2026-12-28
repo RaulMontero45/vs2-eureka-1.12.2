@@ -3,8 +3,8 @@
 An unofficial, work-in-progress port of [Valkyrien Skies 2](https://github.com/ValkyrienSkies/Valkyrien-Skies-2)
 to Minecraft 1.12.2, running on [Cleanroom](https://github.com/CleanroomMC/Cleanroom).
 
-**You can make ships and watch them, but not stand on them yet.** Blocks can become a ship that falls, lands and is saved
-with the world. Walking on ships comes next, see the milestones below. This project is not made or endorsed by the
+**You can make ships, stand on them and use their blocks, but not steer them.** Ships fall, land and are saved with the
+world. See the milestones below for what comes next. This project is not made or endorsed by the
 Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Milestones
@@ -12,7 +12,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 1. ~~The VS2 physics core runs inside 1.12.2~~ (done)
 2. ~~A block becomes a ship that falls and lands~~ (done)
 3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done, but not tested with several players yet)
-4. Players can walk on ships and use their blocks
+4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
 5. Addons get an API (saving and loading ships already works)
 
 ## Installing
@@ -34,8 +34,14 @@ We found no public license for vs-core, so this project never includes or re-upl
 ### Trying it
 
 With cheats on, look at a block and run `/vs2 make`. The block becomes a ship and falls if nothing
-holds it up. You pass through ships for now. `/vs2 list` tells where they are. `/vs2 make <x y z> <x y z>` turns everything between
+holds it up. `/vs2 list` tells where they are. `/vs2 make <x y z> <x y z>` turns everything between
 two corners into one ship, up to 64 blocks on each side. **There is no command yet to turn a ship back into blocks.**
+
+### Known gaps
+
+- Blocks placed on a turned ship face the wrong way.
+- Sounds and particles from ship blocks are missing, and so are the cracks while breaking one.
+- Mobs don't find their way on ships, and other players and mobs on a moving ship may look jittery.
 
 ### Forgelin
 

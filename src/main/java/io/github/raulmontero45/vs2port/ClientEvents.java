@@ -5,6 +5,8 @@ import io.github.raulmontero45.vs2port.client.ShipClient;
 import io.github.raulmontero45.vs2port.client.ShipRenderer;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraftforge.client.event.DrawBlockHighlightEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
@@ -46,6 +48,13 @@ public final class ClientEvents implements GameHooks.Client {
     @SubscribeEvent
     public void onFrame(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) ShipClient.beforeFrame(event.renderTickTime);
+    }
+
+    @SubscribeEvent
+    public void onOutline(DrawBlockHighlightEvent event) {
+        RayTraceResult aim = event.getTarget();
+        if (event.getSubID() == 0 && aim != null && aim.typeOfHit == RayTraceResult.Type.BLOCK
+            && ShipRenderer.INSTANCE.drawOutline(event.getPlayer(), aim.getBlockPos(), event.getPartialTicks())) event.setCanceled(true);
     }
 
     @SubscribeEvent

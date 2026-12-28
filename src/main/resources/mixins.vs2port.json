@@ -7,9 +7,13 @@
   "mixins": [
     "ChunkMixin",
     "ChunkProviderServerMixin",
-    "PlayerChunkMapInvoker"
+    "EntityMixin",
+    "NetHandlerPlayServerMixin",
+    "PlayerChunkMapInvoker",
+    "WorldMixin"
   ],
   "client": [
+    "client.EntityRendererMixin",
     "client.RenderGlobalMixin"
   ],
   "injectors": {

@@ -154,6 +154,7 @@ public final class ShipServer {
         }
         ships.setExecutedChunkWatchTasks(watched, unwatched);
         pipeline.postTickGame();
+        for (WorldTerrain terrain : worlds.values()) ShipDragger.carryAll(terrain.world);
     }
 
     public void stop() {

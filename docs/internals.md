@@ -19,13 +19,17 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship |
 | `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
 | `Network` | Carries the core's own packets between server and client |
+| `ship.Ships` | Finds ships and converts places between ship and world |
+| `ship.ShipCollision` | Stops entities at ship blocks |
+| `ship.ShipDragger` | Carries entities along with their ship |
+| `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
 | `client.ShipClient` | The ships as the player's game knows them |
 | `client.ShipRenderer` | Draws the ships |
 | `client.ShipBlockListener` | Tells the renderer which blocks changed |
 | `mixin.*` | The places where Minecraft itself has to change, see below |
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand` | `/vs2` |
-| `ShipTest`, `client.ShipViewTest`, `AutoTest` | The in-game test |
+| `ShipTest`, `client.ShipViewTest`, `client.ShipPlayTest`, `AutoTest` | The in-game test |
 
 `core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
 if it passes, the problem is on the Minecraft side.
@@ -86,6 +90,24 @@ card's floats, so the matrix for each part is calculated in doubles first.
 
 Ships use the light at the place where their blocks are stored, so they are always lit as if under open sky.
 
+## Standing on ships
+
+Minecraft only knows upright boxes, but ships tilt. So `EntityMixin` first lets the core shorten each movement at the
+ship's blocks (`ShipCollision`), and then Minecraft does the same at its own. The entity remembers which ship it landed
+on (`ShipRider`), and `ShipDragger` moves and turns it with that ship after every tick. A player is carried by their own
+game, not by the server, because the server takes a player's position from there.
+
+While ship blocks near an entity are still being loaded, the entity doesn't move at all, or it would fall through.
+
+## Using ship blocks
+
+`WorldMixin` makes every search along a line find ships too. The result has the block's position in the shipyard, so
+opening, breaking and placing work like on any other block. The rest is about distance, because the shipyard is far away:
+
+- `EntityMixin` measures the distance to a ship block from where the block appears. This keeps chests open, for example.
+- `NetHandlerPlayServerMixin` does the same for digging, and skips the server's movement checks near ships.
+- `EntityRendererMixin` turns the point the player aims at into a point on the block itself.
+
 ## Block weights
 
 The numbers come from VS2's `vs_mass` data. Block names changed after 1.12, so here they are chosen by material, with
@@ -97,4 +119,5 @@ Fences and other blocks that change shape with their neighbors use their unconne
 Start the client with `-Dvs2port.autotest=true`. It opens a flat world, drops a stone block and a small raft with a full
 chest, digs the ground away, closes and reopens the world, then checks
 that the client sees both ships in the right place with a changed block. It saves a picture as
-`screenshots/vs2-ships.png` and quits with exit code 0 if everything was right.
+`screenshots/vs2-ships.png`. Then it plays on the raft: it stands, rides, sneaks, opens the chest, breaks a block and
+places one. It quits with exit code 0 if everything was right.

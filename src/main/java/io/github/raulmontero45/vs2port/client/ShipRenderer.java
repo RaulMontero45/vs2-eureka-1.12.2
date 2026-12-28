@@ -2,10 +2,12 @@ package io.github.raulmontero45.vs2port.client;
 
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
+import io.github.raulmontero45.vs2port.ship.Ships;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockRendererDispatcher;
@@ -13,6 +15,7 @@ import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
@@ -35,6 +38,7 @@ import org.joml.Matrix4f;
 import org.joml.primitives.AABBdc;
 import org.lwjgl.opengl.GL11;
 import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.Ship;
 
 /**
  * Draws ships. Each 16x16x16 part of a ship is turned into vertex buffers once, and then only moved and rotated,
@@ -179,6 +183,33 @@ public final class ShipRenderer {
         if (blend) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
         if (cull) GlStateManager.enableCull(); else GlStateManager.disableCull();
         mc.entityRenderer.disableLightmap();
+    }
+
+    /** The outline around the block the player looks at. Returns false if that block is not on a ship. */
+    public boolean drawOutline(Entity camera, BlockPos pos, float partialTicks) {
+        World world = camera.world;
+        Ship ship = Ships.owning(world, pos);
+        if (!(ship instanceof ClientShip)) return false;
+        IBlockState state = world.getBlockState(pos);
+        if (state.getMaterial() == Material.AIR) return true;
+        double camX = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partialTicks;
+        double camY = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partialTicks;
+        double camZ = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partialTicks;
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.glLineWidth(2);
+        GlStateManager.disableTexture2D();
+        GlStateManager.depthMask(false);
+        GlStateManager.pushMatrix();
+        moveToShip((ClientShip) ship, pos, camX, camY, camZ);
+        RenderGlobal.drawSelectionBoundingBox(state.getSelectedBoundingBox(world, pos)
+            .offset(-pos.getX(), -pos.getY(), -pos.getZ()).grow(0.002), 0, 0, 0, 0.4F);
+        GlStateManager.popMatrix();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+        return true;
     }
 
     private void prepareFrame(World world, double camX, double camY, double camZ) {

@@ -1,0 +1,46 @@
+package io.github.raulmontero45.vs2port.mixin;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.github.raulmontero45.vs2port.ship.ShipCollision;
+import io.github.raulmontero45.vs2port.ship.Ships;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.play.client.CPacketPlayerDigging;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.WorldServer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.valkyrienskies.core.api.ships.Ship;
+
+/** The server's checks against cheating don't know ships. */
+@Mixin(NetHandlerPlayServer.class)
+public abstract class NetHandlerPlayServerMixin {
+
+    /** A ship is a moment further on the server than on the player's screen, so their positions never fit exactly. */
+    @WrapOperation(method = "processPlayer", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/EntityPlayerMP;isInvulnerableDimensionChange()Z"))
+    private boolean vs2port$trustNearShips(EntityPlayerMP player, Operation<Boolean> original) {
+        return original.call(player) || ShipCollision.isNear(player);
+    }
+
+    /** Or players on ships would be kicked for flying. */
+    @WrapOperation(method = "processPlayer", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/WorldServer;checkBlockCollision(Lnet/minecraft/util/math/AxisAlignedBB;)Z"))
+    private boolean vs2port$standOnShips(WorldServer world, AxisAlignedBB box, Operation<Boolean> original) {
+        return original.call(world, box) || Ships.touching(world, box).iterator().hasNext();
+    }
+
+    /** The distance to the block a player digs. The game measures from 1.5 above the feet. */
+    @ModifyVariable(method = "processPlayerDigging", at = @At("STORE"), index = 10)
+    private double vs2port$digOnShips(double distance, CPacketPlayerDigging packet) {
+        EntityPlayerMP player = ((NetHandlerPlayServer) (Object) this).player;
+        BlockPos pos = packet.getPosition();
+        Ship ship = Ships.owning(player.world, pos);
+        if (ship == null) return distance;
+        return Ships.transform(ship.getShipToWorld(), new Vec3d(pos).add(0.5, 0.5, 0.5)).squareDistanceTo(player.posX, player.posY + 1.5, player.posZ);
+    }
+}
