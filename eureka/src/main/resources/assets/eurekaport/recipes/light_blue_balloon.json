@@ -1,0 +1,18 @@
+{
+  "type": "forge:ore_shapeless",
+  "group": "eurekaport:colored_balloons",
+  "ingredients": [
+    {
+      "type": "forge:ore_dict",
+      "ore": "eurekaBalloon"
+    },
+    {
+      "type": "forge:ore_dict",
+      "ore": "dyeLightBlue"
+    }
+  ],
+  "result": {
+    "item": "eurekaport:light_blue_balloon",
+    "count": 1
+  }
+}

@@ -1,10 +1,15 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
+import io.github.raulmontero45.vs2port.client.ShipClient;
+import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
+import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -12,6 +17,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
+import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /** Carries vs-core's own packets, which this mod never looks into, and the keys pressed while steering. Forge splits big packets. */
@@ -25,11 +31,19 @@ public final class Network {
         CHANNEL.registerMessage(FromServer.class, CoreMessage.class, 0, Side.CLIENT);
         CHANNEL.registerMessage(FromClient.class, CoreMessage.class, 1, Side.SERVER);
         CHANNEL.registerMessage(KeysFromClient.class, Keys.class, 2, Side.SERVER);
+        CHANNEL.registerMessage(SpotFromServer.class, Spot.class, 3, Side.CLIENT);
+        CHANNEL.registerMessage(SpotFromClient.class, Spot.class, 4, Side.SERVER);
     }
 
     public static void sendKeys(int forward, int left, int up, boolean sprint, boolean cruise) {
         CHANNEL.sendToServer(new Keys(forward, left, up, sprint, cruise));
     }
+
+    /** To everyone who sees the entity, but not to itself. Null when it left its ship. */
+    public static void sendSpot(Entity entity, ShipSpot spot) { CHANNEL.sendToAllTracking(new Spot(entity.getEntityId(), spot), entity); }
+
+    /** Where this player stands. Null when they left their ship. */
+    public static void reportSpot(ShipSpot spot) { CHANNEL.sendToServer(new Spot(0, spot)); }
 
     static void sendToServer(ByteBuf data) { CHANNEL.sendToServer(new CoreMessage(data)); }
 
@@ -94,6 +108,58 @@ public final class Network {
                 ShipSeat seat = (ShipSeat) player.getRidingEntity();
                 Ship ship = seat.getShip();
                 if (ship != null) ships.getDrivers().put(ship.getId(), new ShipDriver(player, seat.getAhead(), message.forward, message.left, message.up, message.sprint, message.cruise));
+            });
+            return null;
+        }
+    }
+
+    public static final class Spot implements IMessage {
+        private int entity;
+        private ShipSpot spot;
+
+        public Spot() { }
+
+        Spot(int entity, ShipSpot spot) {
+            this.entity = entity;
+            this.spot = spot;
+        }
+
+        @Override
+        public void fromBytes(ByteBuf buf) {
+            entity = buf.readInt();
+            if (buf.readBoolean()) {
+                spot = new ShipSpot(buf.readLong(), new Vector3d(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readFloat(), buf.readFloat());
+            }
+        }
+
+        @Override
+        public void toBytes(ByteBuf buf) {
+            buf.writeInt(entity).writeBoolean(spot != null);
+            if (spot != null) buf.writeLong(spot.ship).writeDouble(spot.at.x).writeDouble(spot.at.y).writeDouble(spot.at.z).writeFloat(spot.yaw).writeFloat(spot.headYaw);
+        }
+    }
+
+    public static final class SpotFromServer implements IMessageHandler<Spot, IMessage> {
+        @Override
+        public IMessage onMessage(Spot message, MessageContext context) {
+            ShipClient.onSpot(message.entity, message.spot);
+            return null;
+        }
+    }
+
+    public static final class SpotFromClient implements IMessageHandler<Spot, IMessage> {
+        @Override
+        public IMessage onMessage(Spot message, MessageContext context) {
+            EntityPlayerMP player = context.getServerHandler().player;
+            player.getServerWorld().addScheduledTask(() -> {
+                ShipSpot spot = message.spot;
+                if (spot != null) {
+                    Ship ship = ShipApi.ship(player.world, spot.ship);
+                    // Never trust a client: others must not see this player where they aren't. Ships can be some ticks apart
+                    if (ship == null || !spot.at.isFinite() || !(ship.getShipToWorld().transformPosition(new Vector3d(spot.at))
+                        .distance(player.posX, player.posY, player.posZ) < 16)) spot = null;
+                }
+                ((ShipRider) player).vs2port$setReported(spot);
             });
             return null;
         }

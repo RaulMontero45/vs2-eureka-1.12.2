@@ -1,10 +1,15 @@
 package io.github.raulmontero45.vs2port.client;
 
+import io.github.raulmontero45.vs2port.Network;
 import io.github.raulmontero45.vs2port.ship.ShipDragger;
+import io.github.raulmontero45.vs2port.ship.ShipRider;
+import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import java.net.SocketAddress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.Entity;
 import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.internal.VsiCoreClient;
 import org.valkyrienskies.core.internal.hooks.VsiPlayState;
 import org.valkyrienskies.core.internal.world.VsiClientShipWorld;
@@ -14,6 +19,8 @@ public final class ShipClient {
 
     private static VsiCoreClient core;
     private static volatile VsiClientShipWorld ships;
+    /** What the server was last told about this player. */
+    private static ShipSpot reported;
 
     private ShipClient() { }
 
@@ -37,6 +44,7 @@ public final class ShipClient {
     public static void disconnected() {
         VsiClientShipWorld old = ships;
         ships = null;
+        reported = null;
         if (old == null) return;
         Minecraft.getMinecraft().addScheduledTask(() -> {
             old.destroyWorld();
@@ -54,6 +62,44 @@ public final class ShipClient {
         current.tickNetworking(server);
         current.postTick();
         ShipDragger.carryAll(mc.world);
+        reportSpot(mc);
+    }
+
+    /** The server knows where the player is in the world, but not where on the ship, because its ships are a moment ahead. */
+    private static void reportSpot(Minecraft mc) {
+        Long id = ((ShipRider) mc.player).vs2port$getShip();
+        Ship ship = id == null || mc.player.isRiding() ? null : ships().getAllShips().getById(id);
+        if (ship == null) {
+            if (reported != null) Network.reportSpot(null);
+            reported = null;
+            return;
+        }
+        ShipSpot now = ShipDragger.spot(mc.player, ship);
+        if (reported != null && now.at.equals(reported.at) && now.yaw == reported.yaw && now.headYaw == reported.headYaw && ++reported.age < 20) return;
+        reported = now;
+        Network.reportSpot(now);
+    }
+
+    /** Where someone else stands on a ship. Null when they left it. Called on the network thread. */
+    public static void onSpot(int entityId, ShipSpot spot) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.addScheduledTask(() -> {
+            Entity entity = mc.world == null ? null : mc.world.getEntityByID(entityId);
+            // Players move themselves, and what they ride
+            if (entity == null || entity == mc.player || entity == mc.player.getLowestRidingEntity()) return;
+            ShipRider rider = (ShipRider) entity;
+            ShipSpot old = rider.vs2port$getSpot();
+            if (spot == null || old != null && old.ship == spot.ship) {
+                if (spot == null) rider.vs2port$setSpot(null); else old.goTo(spot, 3);
+                return;
+            }
+            // Walk there from where it is drawn now
+            Ship ship = ships().getAllShips().getById(spot.ship);
+            if (ship == null) return;
+            ShipSpot start = ShipDragger.spot(entity, ship);
+            start.goTo(spot, 3);
+            rider.vs2port$setSpot(start);
+        });
     }
 
     /** Moves the ships smoothly between two ticks. Called before each frame. */

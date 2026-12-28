@@ -7,6 +7,7 @@ import com.llamalad7.mixinextras.sugar.ref.LocalDoubleRef;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipCollision;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
+import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import java.util.Collections;
 import java.util.List;
@@ -33,6 +34,8 @@ public abstract class EntityMixin implements ShipRider {
     @Unique private Long vs2port$ship;
     @Unique private int vs2port$ticksSinceTouch;
     @Unique private final Vector3d vs2port$carried = new Vector3d();
+    @Unique private ShipSpot vs2port$spot;
+    @Unique private ShipSpot vs2port$reported;
     @Unique private boolean vs2port$hitWall;
     @Unique private boolean vs2port$landed;
 
@@ -41,6 +44,10 @@ public abstract class EntityMixin implements ShipRider {
     @Override public int vs2port$getTicksSinceTouch() { return vs2port$ticksSinceTouch; }
     @Override public void vs2port$setTicksSinceTouch(int ticks) { vs2port$ticksSinceTouch = ticks; }
     @Override public Vector3d vs2port$getCarried() { return vs2port$carried; }
+    @Override public ShipSpot vs2port$getSpot() { return vs2port$spot; }
+    @Override public void vs2port$setSpot(ShipSpot spot) { vs2port$spot = spot; }
+    @Override public ShipSpot vs2port$getReported() { return vs2port$reported; }
+    @Override public void vs2port$setReported(ShipSpot spot) { vs2port$reported = spot; }
 
     @Inject(method = "move", at = @At("HEAD"), cancellable = true)
     private void vs2port$waitForShip(MoverType type, double x, double y, double z, CallbackInfo ci) {

@@ -25,6 +25,7 @@ public final class ShipSeat extends Entity {
     /** From the block's corner. This is the game's only type with three numbers. */
     private static final DataParameter<Rotations> OFFSET = EntityDataManager.createKey(ShipSeat.class, DataSerializers.ROTATIONS);
     private static final DataParameter<EnumFacing> AHEAD = EntityDataManager.createKey(ShipSeat.class, DataSerializers.FACING);
+    private static final DataParameter<Boolean> STANDING = EntityDataManager.createKey(ShipSeat.class, DataSerializers.BOOLEAN);
 
     /** The seat goes when this does. Only known on the server. */
     private Block block;
@@ -36,11 +37,12 @@ public final class ShipSeat extends Entity {
         noClip = true;
     }
 
-    public ShipSeat(World world, BlockPos pos, Vec3d place, EnumFacing ahead) {
+    public ShipSeat(World world, BlockPos pos, Vec3d place, EnumFacing ahead, boolean standing) {
         this(world);
         dataManager.set(BLOCK, pos.toImmutable());
         dataManager.set(OFFSET, new Rotations((float) (place.x - pos.getX()), (float) (place.y - pos.getY()), (float) (place.z - pos.getZ())));
         dataManager.set(AHEAD, ahead);
+        dataManager.set(STANDING, standing);
         moveToShip();
     }
 
@@ -49,6 +51,7 @@ public final class ShipSeat extends Entity {
         dataManager.register(BLOCK, BlockPos.ORIGIN);
         dataManager.register(OFFSET, new Rotations(0, 0, 0));
         dataManager.register(AHEAD, EnumFacing.NORTH);
+        dataManager.register(STANDING, false);
     }
 
     @Override
@@ -56,6 +59,7 @@ public final class ShipSeat extends Entity {
         dataManager.set(BLOCK, BlockPos.fromLong(tag.getLong("block")));
         dataManager.set(OFFSET, new Rotations(tag.getFloat("x"), tag.getFloat("y"), tag.getFloat("z")));
         dataManager.set(AHEAD, EnumFacing.byIndex(tag.getInteger("ahead")));
+        dataManager.set(STANDING, tag.getBoolean("standing"));
     }
 
     @Override
@@ -66,6 +70,7 @@ public final class ShipSeat extends Entity {
         tag.setFloat("y", offset.getY());
         tag.setFloat("z", offset.getZ());
         tag.setInteger("ahead", getAhead().getIndex());
+        tag.setBoolean("standing", dataManager.get(STANDING));
     }
 
     /** Null if the ship is gone. */
@@ -116,6 +121,7 @@ public final class ShipSeat extends Entity {
 
     /** The client follows the ship by itself, which is smoother than the server's updates. */
     @Override public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) { }
+    @Override public boolean shouldRiderSit() { return !dataManager.get(STANDING); }
     @Override public boolean canBeCollidedWith() { return false; }
     @Override protected boolean canTriggerWalking() { return false; }
 }

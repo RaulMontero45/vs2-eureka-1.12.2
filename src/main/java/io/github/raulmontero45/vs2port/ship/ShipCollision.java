@@ -40,15 +40,19 @@ public final class ShipCollision {
     }
 
     public static Result move(Entity entity, AxisAlignedBB box, double x, double y, double z, double stepHeight) {
-        double room = entity instanceof EntityPlayer ? 0.5 : 0.1;
+        return move(entity.world, box, x, y, z, stepHeight, entity instanceof EntityPlayer ? 0.5 : 0.1);
+    }
+
+    /** For something that isn't an entity, such as a particle. */
+    public static Result move(World world, AxisAlignedBB box, double x, double y, double z, double stepHeight, double room) {
         AxisAlignedBB reach = box.grow(room, room + stepHeight / 2, room).expand(x, y + stepHeight / 2, z);
         List<VsiConvexPolygonc> blocks = null;
         VsiEntityPolygonCollider collider = CoreManager.core().getEntityPolygonCollider();
-        for (Ship ship : Ships.touching(entity.world, reach)) {
+        for (Ship ship : Ships.touching(world, reach)) {
             AABBdc inShip = collider.createPolygonFromAABB(Ships.toJoml(reach), ship.getWorldToShip(), null).getEnclosingAABB(new AABBd());
             if (inShip.maxX() - inShip.minX() > MAX_BOX || inShip.maxY() - inShip.minY() > MAX_BOX || inShip.maxZ() - inShip.minZ() > MAX_BOX) continue;
             // Without the entity, or the game would check the world border against the place where ship blocks are kept
-            for (AxisAlignedBB block : entity.world.getCollisionBoxes(null, new AxisAlignedBB(
+            for (AxisAlignedBB block : world.getCollisionBoxes(null, new AxisAlignedBB(
                 inShip.minX(), inShip.minY(), inShip.minZ(), inShip.maxX(), inShip.maxY(), inShip.maxZ()))) {
                 if (blocks == null) blocks = new ArrayList<>();
                 blocks.add(collider.createPolygonFromAABB(Ships.toJoml(block), ship.getShipToWorld(), ship.getId()));

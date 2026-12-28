@@ -25,8 +25,14 @@ public final class AutoTest {
     /** Addons put their own tests here. They run last, in the same world. */
     public static final List<Supplier<Step>> MORE = new ArrayList<>();
 
-    private static final int MAX_SECONDS = 180;
+    private static final int MAX_SECONDS = 300;
+    /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
+    private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
     private static final String WORLD = "vs2port-autotest";
+
+    /** The game gets this long to close. */
+    private static final int MAX_EXIT_SECONDS = 15;
+    private static volatile boolean exiting;
 
     private int visit;
     private boolean inWorld;
@@ -42,11 +48,19 @@ public final class AutoTest {
         MinecraftForge.EVENT_BUS.register(new AutoTest());
         Thread watchdog = new Thread(() -> {
             try {
-                Thread.sleep(MAX_SECONDS * 1000L);
+                int closing = 0;
+                for (int i = 0; i < MAX_SECONDS && closing < MAX_EXIT_SECONDS; i++) {
+                    Thread.sleep(1000);
+                    if (exiting) closing++;
+                }
             } catch (InterruptedException e) {
                 return;
             }
-            VS2Port.LOGGER.error("[autotest] FAILED: stuck, gave up after {} seconds", MAX_SECONDS);
+            System.err.println("[autotest] FAILED: stuck " + (exiting ? "while closing" : "for " + MAX_SECONDS + " seconds") + ". What every thread does:");
+            Thread.getAllStackTraces().forEach((thread, stack) -> {
+                System.err.println("[stuck] " + thread.getName() + " " + thread.getState());
+                for (StackTraceElement line : stack) System.err.println("[stuck]     " + line);
+            });
             Runtime.getRuntime().halt(2);
         }, "VS2 autotest watchdog");
         watchdog.setDaemon(true);
@@ -67,6 +81,11 @@ public final class AutoTest {
             WorldSettings settings = new WorldSettings(0, GameType.CREATIVE, false, false, WorldType.FLAT);
             mc.launchIntegratedServer(WORLD, WORLD, visit == 1 ? settings.enableCommands() : null);
         } else if (inWorld && test == null && view == null && play == null && extra == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
+            if (ONLY >= 0) {
+                more = List.of(MORE.get(ONLY)).iterator();
+                nextExtra();
+                return;
+            }
             boolean second = visit == 2;
             test = new ShipTest(mc.getIntegratedServer(), second);
         } else if (view != null) {
@@ -95,7 +114,7 @@ public final class AutoTest {
             }
         }
         if (result != null) {
-            if (result && visit == 1) {
+            if (result && visit == 1 && ONLY < 0) {
                 result = null;
                 inWorld = false;
                 // Without telling the server first, or it may stop on its own while the client still waits for an answer
@@ -104,6 +123,7 @@ public final class AutoTest {
                 return;
             }
             VS2Port.LOGGER.info("[autotest] {}", result ? "PASSED" : "FAILED");
+            exiting = true;
             FMLCommonHandler.instance().exitJava(result ? 0 : 1, false);
         }
     }

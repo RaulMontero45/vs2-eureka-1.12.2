@@ -1,0 +1,46 @@
+package io.github.raulmontero45.eurekaport;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockRedstoneWire;
+import net.minecraft.block.SoundType;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.PropertyInteger;
+import net.minecraft.block.state.BlockStateContainer;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Heavy, and lighter with a redstone signal. Translated from Eureka's BallastBlock (Apache-2.0). */
+public final class BallastBlock extends Block {
+
+    private static final PropertyInteger POWER = BlockRedstoneWire.POWER;
+    private static final double BALLAST_WEIGHT = 10000;
+    private static final double BALLAST_NO_WEIGHT = 1000;
+    public static final BallastBlock INSTANCE = new BallastBlock();
+
+    private BallastBlock() {
+        super(Material.ROCK);
+        setHardness(1);
+        setResistance(10 / 3F);
+        setSoundType(SoundType.STONE);
+        setCreativeTab(EurekaPort.TAB);
+        setRegistryName("eurekaport", "ballast");
+        setTranslationKey("eurekaport.ballast");
+        setDefaultState(blockState.getBaseState().withProperty(POWER, 0));
+    }
+
+    static double weight(IBlockState state) { return BALLAST_WEIGHT + (BALLAST_NO_WEIGHT - BALLAST_WEIGHT) * (state.getValue(POWER) + 1) / 16; }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
+        if (world.isRemote) return;
+        int signal = world.getRedstonePowerFromNeighbors(pos);
+        if (signal != state.getValue(POWER)) world.setBlockState(pos, state.withProperty(POWER, signal), 2);
+    }
+
+    @Override protected BlockStateContainer createBlockState() { return new BlockStateContainer(this, POWER); }
+    @Override public int getMetaFromState(IBlockState state) { return state.getValue(POWER); }
+    @Override @SuppressWarnings("deprecation") public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(POWER, meta); }
+    @Override public int damageDropped(IBlockState state) { return 0; }
+}

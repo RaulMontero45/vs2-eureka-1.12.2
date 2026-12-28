@@ -1,0 +1,9 @@
+{
+    "parent": "eurekaport:block/template_ship_helm_base",
+  "textures": {
+    "log": "blocks/log_big_oak",
+    "log_top": "blocks/log_big_oak_top",
+    "planks": "blocks/planks_big_oak",
+    "particle": "blocks/planks_big_oak"
+  }
+  }

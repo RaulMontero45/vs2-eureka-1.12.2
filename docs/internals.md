@@ -22,13 +22,17 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.Ships` | Finds ships and converts places between ship and world |
 | `ship.ShipCollision` | Stops entities at ship blocks |
 | `ship.ShipDragger` | Carries entities along with their ship |
+| `ship.ShipSpot` | Where on its ship an entity stands, as sent between server and players |
+| `ship.ShipPaths` | Shows ships to mobs that look for a way |
+| `ship.ShipEntities` | Brings what ship blocks make, such as dropped items, to where the ship appears |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
 | `api.ShipApi`, `api.ShipDriver` | What addons may use, see [addons.md](addons.md) |
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |
 | `client.ShipRenderer` | Draws the ships |
-| `client.ShipBlockListener` | Tells the renderer which blocks changed |
+| `client.ShipEffects` | Does the same as `ShipEntities` for sounds and particles |
+| `client.ShipBlockListener` | Tells the renderer which blocks changed and which are being broken |
 | `mixin.*` | The places where Minecraft itself has to change, see below |
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand` | `/vs2` |
@@ -40,9 +44,13 @@ The Eureka port is its own mod in `eureka/`, with its own jar:
 |---|---|
 | `EurekaPort` | Mod entry point. Registers the blocks and their weights |
 | `EurekaControl` | The forces that steer one ship |
-| `Helms` | Counts helms, balloons and floaters on every ship, and saves that in `data/eurekaport_helms.dat` |
-| `HelmBlock`, `BalloonBlock`, `FloaterBlock` | The blocks |
-| `client.ShipDriveTest` | Steers ships in the in-game test |
+| `Helms` | Counts helms, balloons, floaters and anchors on every ship, and saves that in `data/eurekaport_helms.dat` |
+| `HelmBlock`, `BalloonBlock`, `FloaterBlock`, `EngineBlock`, `AnchorBlock`, `BallastBlock` | The blocks |
+| `HelmTile`, `HelmMenu`, `client.HelmScreen` | The helm's menu: assemble, align, disassemble |
+| `EngineTile`, `EngineMenu`, `client.EngineScreen` | Fuel, heat and power |
+| `ShipBlocks` | Finds the blocks that become a ship |
+| `client.WheelRenderer` | Draws the turning wheel |
+| `client.ShipDriveTest`, `EurekaPartsTest` | Steer ships and use every part in the in-game test |
 
 `core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
 if it passes, the problem is on the Minecraft side.
@@ -83,6 +91,9 @@ These Mixins make it work:
 
 - `PlayerChunkMapInvoker` lets us add players to a shipyard chunk, see the next section.
 
+The core places a ship by its center of mass, which changes while blocks are added. So `ShipBuilder.build` puts the ship
+back in its place once it is complete, or a ship with a heavy side would jump.
+
 `ShipBuilder.land` turns a ship back into blocks, like Eureka's `unfillShip`. Unlike Eureka, it refuses when other blocks
 are in the way, so that it never destroys a building.
 
@@ -113,6 +124,13 @@ ship's blocks (`ShipCollision`), and then Minecraft does the same at its own. Th
 on (`ShipRider`), and `ShipDragger` moves and turns it with that ship after every tick. A player is carried by their own
 game, not by the server, because the server takes a player's position from there.
 
+Everyone's ships are at a slightly different place at the same moment, because of the network. So for others to look
+steady on a moving ship, the server tells players where on the ship they stand (`ShipSpot`), and a player's own game tells
+the server. While an entity has a spot, its normal position packets are ignored. VS2 does the same.
+
+Mobs plan in the world's own block grid. `ShipPaths` lets each cell of it count as the ship block at its middle, if the
+world has nothing there. The mixins for `WalkNodeProcessor`, `PathNavigate` and so on ask it.
+
 While ship blocks near an entity are still being loaded, the entity doesn't move at all, or it would fall through.
 
 ## Using ship blocks
@@ -125,6 +143,18 @@ opening, breaking and placing work like on any other block. The rest is about di
 - `EntityRendererMixin` turns the point the player aims at into a point on the block itself.
 
 Blocks turn towards the player who places them, so `ItemStackMixin` puts the player into the shipyard for that moment.
+
+## What ship blocks do by themselves
+
+A furnace crackles, a chest drops its content, and dynamite falls out of a dispenser, all at the block's position in the
+shipyard. Rather than change every block, these are moved at the few places that all of them go through:
+
+- `WorldMixin` moves entities when they are added to the world. Paintings and item frames stay, because they belong to a block.
+- `SoundManagerMixin` answers where a sound comes from, every tick, so it moves with the ship.
+- `RenderGlobalMixin` and `ParticleManagerMixin` move particles, and `ParticleMixin` lets them land on ships.
+- `WorldClientMixin` picks random ship blocks near the player to animate, like the game does around the player.
+- `PlayerListMixin`, `WorldServerMixin` and `ServerWorldEventHandlerMixin` make the server send all this to players near
+  the ship.
 
 ## Steering
 
@@ -152,7 +182,9 @@ chest, digs the ground away, closes and reopens the world, then checks
 that the client sees both ships in the right place with a changed block. It saves a picture as
 `screenshots/vs2-ships.png`. Then it plays on the raft: it stands, rides, sneaks, opens the chest, breaks a block and
 places one, also on the turned raft, and then turns it back into blocks with the command. With the Eureka port installed, it also takes the helm of a
-ship with balloons and of a raft on water, and steers both with the real keys. It quits with exit code 0 if everything was right.
+ship with balloons and of a raft on water, and steers both with the real keys. Then it builds a ship with every part and
+uses each: menus, engine, anchor, redstone, recipes, a pig that walks on deck, and so on. It quits with exit code 0 if everything was right.
+Add `-Dvs2port.autotest.only=2` to run only the third of the Eureka port's tests.
 
 ## Making a release
 

@@ -6,7 +6,14 @@ import io.github.raulmontero45.vs2port.ship.Ships;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
+import net.minecraft.block.BlockEnderChest;
+import net.minecraft.block.BlockSign;
+import net.minecraft.block.BlockSkull;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
@@ -17,7 +24,9 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.renderer.vertex.VertexBuffer;
@@ -70,7 +79,20 @@ public final class ShipRenderer {
     private final FloatBuffer matrixBuffer = GLAllocation.createDirectFloatBuffer(16);
     private final BufferBuilder builder = new BufferBuilder(1 << 16);
     private final List<ClientShip> visible = new ArrayList<>();
+    /** By who breaks the block. */
+    private final Map<Integer, Crack> cracks = new HashMap<>();
     private int drawn;
+
+    private static final class Crack {
+        final BlockPos pos;
+        final int stage;
+        final long since = System.nanoTime();
+
+        Crack(BlockPos pos, int stage) {
+            this.pos = pos.toImmutable();
+            this.stage = stage;
+        }
+    }
 
     private ShipRenderer() { }
 
@@ -92,6 +114,64 @@ public final class ShipRenderer {
     public void clear() {
         for (Section[] sections : chunks.values()) for (Section section : sections) section.delete();
         chunks.clear();
+        cracks.clear();
+    }
+
+    /** Someone hits a block. From 0 to 9, anything else means that they stopped. */
+    void crack(int breaker, BlockPos pos, int stage) {
+        if (stage >= 0 && stage < 10 && CoreManager.isShipyard(pos.getX() >> 4, pos.getZ() >> 4)) cracks.put(breaker, new Crack(pos, stage));
+        else cracks.remove(breaker);
+    }
+
+    /** Cracks drawn right now, for the test. */
+    public int getCracks() { return cracks.size(); }
+
+    /** The game draws its own just before, and forgets those that are too far away, which all on ships are. */
+    public void drawCracks(Entity camera, float partialTicks) {
+        // Like the game, in case someone stopped without telling. That takes 20 seconds
+        cracks.values().removeIf(crack -> System.nanoTime() - crack.since > 20_000_000_000L);
+        if (cracks.isEmpty()) return;
+        double camX = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partialTicks;
+        double camY = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partialTicks;
+        double camZ = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partialTicks;
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.SRC_COLOR,
+            GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.enableBlend();
+        GlStateManager.color(1, 1, 1, 0.5F);
+        GlStateManager.doPolygonOffset(-3, -3);
+        GlStateManager.enablePolygonOffset();
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
+        GlStateManager.enableAlpha();
+        BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+        for (Crack crack : cracks.values()) {
+            Ship ship = Ships.owning(camera.world, crack.pos);
+            IBlockState state = camera.world.getBlockState(crack.pos);
+            if (!(ship instanceof ClientShip) || state.getMaterial() == Material.AIR || drawsOwnCracks(camera.world, crack.pos, state)) continue;
+            GlStateManager.pushMatrix();
+            moveToShip((ClientShip) ship, crack.pos, camX, camY, camZ);
+            buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.BLOCK);
+            buffer.setTranslation(-crack.pos.getX(), -crack.pos.getY(), -crack.pos.getZ());
+            buffer.noColor();
+            mc.getBlockRendererDispatcher().renderBlockDamage(state, crack.pos,
+                mc.getTextureMapBlocks().getAtlasSprite("minecraft:blocks/destroy_stage_" + crack.stage), camera.world);
+            Tessellator.getInstance().draw();
+            buffer.setTranslation(0, 0, 0);
+            GlStateManager.popMatrix();
+        }
+        GlStateManager.disableAlpha();
+        GlStateManager.doPolygonOffset(0, 0);
+        GlStateManager.disablePolygonOffset();
+        GlStateManager.enableAlpha();
+        GlStateManager.depthMask(true);
+    }
+
+    private static boolean drawsOwnCracks(World world, BlockPos pos, IBlockState state) {
+        Block block = state.getBlock();
+        TileEntity tile = world.getTileEntity(pos);
+        return block instanceof BlockChest || block instanceof BlockEnderChest || block instanceof BlockSign || block instanceof BlockSkull
+            || tile != null && tile.canRenderBreaking();
     }
 
     /** Blocks also change the look of their neighbors, so this includes one block around the given ones. */
@@ -176,6 +256,9 @@ public final class ShipRenderer {
                     if (batched) dispatcher.preDrawBatch();
                     dispatcher.render(tile, 0, 0, 0, partialTicks);
                     if (batched) dispatcher.drawBatch(pass);
+                    if (pass == 0) for (Crack crack : cracks.values()) {
+                        if (crack.pos.equals(pos) && drawsOwnCracks(world, pos, world.getBlockState(pos))) drawCrackedTile(dispatcher, tile, partialTicks, crack.stage);
+                    }
                     GlStateManager.popMatrix();
                 }
             });
@@ -183,6 +266,20 @@ public final class ShipRenderer {
         if (blend) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
         if (cull) GlStateManager.enableCull(); else GlStateManager.disableCull();
         mc.entityRenderer.disableLightmap();
+    }
+
+    private static void drawCrackedTile(TileEntityRendererDispatcher dispatcher, TileEntity tile, float partialTicks, int stage) {
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.SRC_COLOR,
+            GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.enableBlend();
+        GlStateManager.color(1, 1, 1, 0.5F);
+        GlStateManager.doPolygonOffset(-3, -3);
+        GlStateManager.enablePolygonOffset();
+        dispatcher.render(tile, 0, 0, 0, partialTicks, stage, 1);
+        GlStateManager.doPolygonOffset(0, 0);
+        GlStateManager.disablePolygonOffset();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
     }
 
     /** The outline around the block the player looks at. Returns false if that block is not on a ship. */

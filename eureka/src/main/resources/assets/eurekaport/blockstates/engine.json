@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "facing=north,heat=0": {
+      "model": "eurekaport:engine"
+    },
+    "facing=north,heat=1": {
+      "model": "eurekaport:engine_on1"
+    },
+    "facing=north,heat=2": {
+      "model": "eurekaport:engine_on2"
+    },
+    "facing=north,heat=3": {
+      "model": "eurekaport:engine_on3"
+    },
+    "facing=north,heat=4": {
+      "model": "eurekaport:engine_on4"
+    },
+    "facing=east,heat=0": {
+      "model": "eurekaport:engine",
+      "y": 90
+    },
+    "facing=east,heat=1": {
+      "model": "eurekaport:engine_on1",
+      "y": 90
+    },
+    "facing=east,heat=2": {
+      "model": "eurekaport:engine_on2",
+      "y": 90
+    },
+    "facing=east,heat=3": {
+      "model": "eurekaport:engine_on3",
+      "y": 90
+    },
+    "facing=east,heat=4": {
+      "model": "eurekaport:engine_on4",
+      "y": 90
+    },
+    "facing=south,heat=0": {
+      "model": "eurekaport:engine",
+      "y": 180
+    },
+    "facing=south,heat=1": {
+      "model": "eurekaport:engine_on1",
+      "y": 180
+    },
+    "facing=south,heat=2": {
+      "model": "eurekaport:engine_on2",
+      "y": 180
+    },
+    "facing=south,heat=3": {
+      "model": "eurekaport:engine_on3",
+      "y": 180
+    },
+    "facing=south,heat=4": {
+      "model": "eurekaport:engine_on4",
+      "y": 180
+    },
+    "facing=west,heat=0": {
+      "model": "eurekaport:engine",
+      "y": 270
+    },
+    "facing=west,heat=1": {
+      "model": "eurekaport:engine_on1",
+      "y": 270
+    },
+    "facing=west,heat=2": {
+      "model": "eurekaport:engine_on2",
+      "y": 270
+    },
+    "facing=west,heat=3": {
+      "model": "eurekaport:engine_on3",
+      "y": 270
+    },
+    "facing=west,heat=4": {
+      "model": "eurekaport:engine_on4",
+      "y": 270
+    }
+  }
+}

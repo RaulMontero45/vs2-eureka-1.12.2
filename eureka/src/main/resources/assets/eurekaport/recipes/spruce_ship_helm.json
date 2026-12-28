@@ -1,0 +1,29 @@
+{
+  "type": "forge:ore_shaped",
+  "pattern": [
+    "/O/",
+    "OgO",
+    "/_/"
+  ],
+  "key": {
+    "/": {
+      "type": "forge:ore_dict",
+      "ore": "stickWood"
+    },
+    "O": {
+      "item": "minecraft:spruce_fence"
+    },
+    "g": {
+      "type": "forge:ore_dict",
+      "ore": "ingotGold"
+    },
+    "_": {
+      "item": "minecraft:wooden_slab",
+      "data": 1
+    }
+  },
+  "result": {
+    "item": "eurekaport:spruce_ship_helm",
+    "count": 1
+  }
+}

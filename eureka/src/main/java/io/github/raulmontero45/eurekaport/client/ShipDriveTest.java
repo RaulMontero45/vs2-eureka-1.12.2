@@ -207,9 +207,9 @@ public final class ShipDriveTest implements AutoTest.Step {
         }
         for (BlockPos pos : BlockPos.getAllInBox(middle.add(-2, 0, -2), middle.add(2, 0, 2))) world.setBlockState(pos, Blocks.PLANKS.getDefaultState());
         BlockPos wheel = middle.add(0, 1, -1);
-        world.setBlockState(wheel, HelmBlock.INSTANCE.getDefaultState().withProperty(HelmBlock.FACING, EnumFacing.SOUTH));
+        world.setBlockState(wheel, HelmBlock.OAK.getDefaultState().withProperty(HelmBlock.FACING, EnumFacing.SOUTH));
         if (!water) {
-            for (int x = -2; x <= 2; x += 4) for (int z = -2; z <= 2; z += 4) world.setBlockState(middle.add(x, 1, z), BalloonBlock.INSTANCE.getDefaultState());
+            for (int x = -2; x <= 2; x += 4) for (int z = -2; z <= 2; z += 4) world.setBlockState(middle.add(x, 1, z), BalloonBlock.PLAIN.getDefaultState());
         }
         List<BlockPos> blocks = new ArrayList<>();
         for (BlockPos pos : BlockPos.getAllInBox(middle.add(-2, 0, -2), middle.add(2, 1, 2))) blocks.add(pos.toImmutable());
@@ -244,7 +244,7 @@ public final class ShipDriveTest implements AutoTest.Step {
         int blocks = ShipApi.unmakeShip(world, ship);
         if (blocks != (water ? 26 : 30)) return "the ship had " + blocks + " blocks";
         for (BlockPos pos : BlockPos.getAllInBox(new BlockPos(inWorld).add(-1, -1, -1), new BlockPos(inWorld).add(1, 1, 1))) {
-            if (world.getBlockState(pos).getBlock() == HelmBlock.INSTANCE) return "";
+            if (world.getBlockState(pos).getBlock() == HelmBlock.OAK) return "";
         }
         return "the helm is not where the ship was";
     }

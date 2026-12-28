@@ -1,7 +1,9 @@
 package io.github.raulmontero45.eurekaport;
 
 import net.minecraft.util.EnumFacing;
+import org.joml.AxisAngle4d;
 import org.joml.Matrix3dc;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -10,7 +12,7 @@ import org.valkyrienskies.core.api.ships.PhysShip;
 /**
  * How one ship is steered. A translation of EurekaShipControl and Stabilize from Eureka, by the Valkyrien Skies team
  * (https://github.com/ValkyrienSkies/Eureka, Apache-2.0), with the default values of its settings. Changed: written in
- * Java, and without engines, anchors, redstone control, and taking ships apart.
+ * Java, and without control by redstone or other mods.
  */
 final class EurekaControl {
 
@@ -35,6 +37,21 @@ final class EurekaControl {
     private static final double MASS_PER_BALLOON = 5000;
     private static final double TURN_SPEED = 3;
     private static final double TURN_ACCELERATION = 10;
+    private static final double STABILIZATION_SPEED = 10;
+    private static final double SPEED_MASS_SCALE = 1;
+    static final double ENGINE_POWER_LINEAR = 500000;
+    static final double ENGINE_POWER_LINEAR_MIN = 10000;
+    static final double ENGINE_POWER_ANGULAR = 1;
+    static final double ENGINE_POWER_ANGULAR_MIN = 0;
+    private static final double ENGINE_BOOST = 0.2;
+    private static final double ENGINE_BOOST_OFFSET = 2.5;
+    private static final double ENGINE_BOOST_EXPONENTIAL_POWER = 0.000001;
+    private static final double MAX_SPEED_FROM_ENGINES = 12;
+    private static final double MAX_REVERSE_SPEED_FROM_ENGINES = 5;
+    private static final double WATER_CONTACT_REQUIRED_FOR_NON_FLYING_SHIP_ENGINE = 0.1;
+    private static final int DISASSEMBLING_TIME_UNTIL_FORCED = 1000;
+    private static final double ALIGN_THRESHOLD = 0.01;
+    private static final double DISASSEMBLE_THRESHOLD = 0.02;
     static final double MAX_SIZE_FOR_TURN_SPEED_PENALTY = 16;
     private static final double GRAVITY = -10;
 
@@ -53,6 +70,19 @@ final class EurekaControl {
     volatile int balloons;
     /** Each floater counts as 15, less with a redstone signal. */
     volatile int floaters;
+    volatile int anchors;
+    /** Those with a redstone signal. One is enough to hold the ship. */
+    volatile int anchorsActive;
+    /** Turning to the nearest direction that fits the world's blocks. */
+    volatile boolean aligning;
+    /** The same, to become blocks again. */
+    volatile boolean disassembling;
+    /** What the engines gave in the last tick. */
+    private volatile double extraForceLinear;
+    private volatile double extraForceAngular;
+    // What they gave so far in this tick
+    private double powerLinear;
+    private double powerAngular;
     /** From the center of mass to the farthest corner. */
     volatile double largestDistance = MAX_SIZE_FOR_TURN_SPEED_PENALTY;
     /** Null when nobody is at the helm. */
@@ -65,8 +95,25 @@ final class EurekaControl {
     volatile Input control;
     private boolean wasCruisePressed;
     private double oldSpeed;
+    private volatile double angleUntilAligned;
+    private volatile int disassemblingTime;
+    private boolean holding;
 
-    boolean isEmpty() { return helms <= 0 && balloons <= 0 && floaters <= 0; }
+    boolean isEmpty() { return helms <= 0 && balloons <= 0 && floaters <= 0 && anchors <= 0; }
+    boolean canDisassemble() { return disassembling && disassemblingTime > 0 && (Math.abs(angleUntilAligned) < DISASSEMBLE_THRESHOLD || disassemblingTime > DISASSEMBLING_TIME_UNTIL_FORCED); }
+
+    void addPower(double linear, double angular) {
+        powerLinear += linear;
+        powerAngular += angular;
+    }
+
+    /** At the end of every tick. */
+    void collectPower() {
+        extraForceLinear = powerLinear;
+        extraForceAngular = powerAngular;
+        powerLinear = 0;
+        powerAngular = 0;
+    }
 
     void physTick(PhysShip ship) {
         double mass = ship.getMass();
@@ -78,6 +125,7 @@ final class EurekaControl {
         if (helms < 1) {
             cruising = false;
             control = null;
+            hold(ship, false);
             // The speed reduces bobbing, by looking at the height the ship will have
             double height = ship.getTransform().getPositionInWorld().y() + velocity.y() * 10;
             balloonForce *= 1 - clamp((height - PASSIVE_BALLOON_MIN_HEIGHT) / (PASSIVE_BALLOON_MAX_HEIGHT - PASSIVE_BALLOON_MIN_HEIGHT), 0, 1);
@@ -85,8 +133,15 @@ final class EurekaControl {
             return;
         }
 
+        align(ship);
+        if (anchorsActive > 0) {
+            cruising = false;
+            hold(ship, true);
+            return;
+        }
+        hold(ship, false);
         Input wanted = player;
-        stabilize(ship, wanted == null);
+        stabilize(ship, wanted == null && !aligning, wanted == null);
         if (wanted != null) {
             updateCruise(wanted);
             if (!cruising) control = wanted;
@@ -100,11 +155,32 @@ final class EurekaControl {
         Input current = control;
         if (current != null) {
             turn(ship, current);
-            force(ship, forwardForce(ship, current));
+            // How much of the ship's weight the balloons carry
+            force(ship, forwardForce(ship, current, Math.min(1, balloonForce / (mass * -GRAVITY))));
             upward = upwardSpeed(current, mass);
         }
         double lift = Math.min(balloonForce, Math.max(idealUpwardForce(upward, velocity.y(), mass), 0));
         force(ship, new Vector3d(0, lift - velocity.y() * mass, 0));
+    }
+
+    /** An anchor nails the ship to its place. Only lets go of what it held itself. */
+    private void hold(PhysShip ship, boolean hold) {
+        if (hold || holding) ship.setStatic(hold);
+        holding = hold;
+    }
+
+    private void align(PhysShip ship) {
+        Quaterniond inverse = ship.getTransform().getShipToWorldRotation().invert(new Quaterniond());
+        // The same rotation, but the short way around. Otherwise a ship just short of straight ahead would turn a full circle
+        if (inverse.w < 0) inverse.set(-inverse.x, -inverse.y, -inverse.z, -inverse.w);
+        AxisAngle4d turned = new AxisAngle4d(inverse);
+        int target = (int) Math.floor(turned.angle / (Math.PI / 2) + 4.5) % 4;
+        double angle = target * (Math.PI / 2) - turned.angle;
+        angleUntilAligned = angle;
+        disassemblingTime = disassembling ? disassemblingTime + 1 : 0;
+        if (!aligning || Math.abs(angle) <= ALIGN_THRESHOLD) return;
+        if (Math.abs(angle) < 0.3) angle = Math.copySign(0.3, angle);
+        ship.applyWorldTorque(ship.getMomentOfInertia().transform(new Vector3d(turned.x, turned.y, turned.z).mul(-angle * STABILIZATION_SPEED)));
     }
 
     private void updateCruise(Input wanted) {
@@ -113,7 +189,7 @@ final class EurekaControl {
     }
 
     /** Keeps the ship upright, and stops it when nobody is at the helm. */
-    private static void stabilize(PhysShip ship, boolean stop) {
+    private static void stabilize(PhysShip ship, boolean stopTurning, boolean stop) {
         Quaterniondc rotation = ship.getTransform().getShipToWorldRotation();
         Vector3dc omega = ship.getAngularVelocity();
         Vector3d shipUp = rotation.transform(new Vector3d(0, 1, 0));
@@ -121,7 +197,7 @@ final class EurekaControl {
         double angle = shipUp.angle(worldUp);
         Vector3d ideal = new Vector3d();
         if (angle > 0.01) ideal.add(shipUp.cross(worldUp, new Vector3d()).normalize().mul(angle));
-        ideal.sub(omega.x(), stop ? omega.y() : 0, omega.z());
+        ideal.sub(omega.x(), stopTurning ? omega.y() : 0, omega.z());
         Vector3d torque = rotation.transform(ship.getMomentOfInertia().transform(rotation.transformInverse(ideal)));
         double speed = ship.getVelocity().length();
         torque.mul(STABILIZATION_TORQUE_CONSTANT / Math.max(1, speed * speed * SCALED_INSTABILITY / ship.getMass() + speed * UNSCALED_INSTABILITY));
@@ -138,7 +214,7 @@ final class EurekaControl {
     private void turn(PhysShip ship, Input control) {
         Matrix3dc inertia = ship.getMomentOfInertia();
         double omega = ship.getAngularVelocity().y();
-        double maxOmega = TURN_SPEED / largestDistance;
+        double maxOmega = (TURN_SPEED + extraForceAngular) / largestDistance;
         double maxAlpha = TURN_ACCELERATION / largestDistance;
         double alpha = maxAlpha * (Math.abs(omega) < maxOmega && control.left != 0 ? control.left : clamp(-omega, -1, 1));
         // The ship leans into the turn
@@ -150,14 +226,27 @@ final class EurekaControl {
         ship.applyWorldTorque(inertia.transform(new Vector3d(0, alpha, 0)).add(banking));
     }
 
-    private Vector3d forwardForce(PhysShip ship, Input control) {
+    private Vector3d forwardForce(PhysShip ship, Input control, double liftFraction) {
         Quaterniondc rotation = ship.getTransform().getShipToWorldRotation();
         Vector3d forward = rotation.transform(ahead(control)).normalize();
         double s = 1 / smoothingATanMax(LINEAR_MAX_MASS, ship.getMass() * LINEAR_MASS_SCALING + LINEAR_BASE_MASS);
         oldSpeed = oldSpeed * (1 - s) + control.forward * s;
+        double scaledMass = ship.getMass() * SPEED_MASS_SCALE;
+        double speed = oldSpeed * LINEAR_BASE_SPEED + speedFromEngines(ship, scaledMass, liftFraction);
         Vector3d up = rotation.transform(new Vector3d(0, 1, 0));
         Vector3d sideways = new Vector3d(ship.getVelocity()).sub(up.mul(up.dot(ship.getVelocity())));
-        return forward.mul(oldSpeed * LINEAR_BASE_SPEED).sub(sideways).mul(ship.getMass());
+        return forward.mul(speed).sub(sideways).mul(scaledMass);
+    }
+
+    private double speedFromEngines(PhysShip ship, double scaledMass, double liftFraction) {
+        double power = extraForceLinear;
+        if (power == 0) return 0;
+        double boost = Math.max((power - ENGINE_POWER_LINEAR * ENGINE_BOOST_OFFSET) * ENGINE_BOOST, 0);
+        boost = power + boost + boost * boost * ENGINE_BOOST_EXPONENTIAL_POWER;
+        // Engines only push what floats, in the air or in the water
+        double waterFactor = Math.min(1, ship.getLiquidOverlap() / WATER_CONTACT_REQUIRED_FOR_NON_FLYING_SHIP_ENGINE);
+        boost *= liftFraction + (1 - liftFraction) * waterFactor;
+        return smoothingATanMax(oldSpeed < 0 ? MAX_REVERSE_SPEED_FROM_ENGINES : MAX_SPEED_FROM_ENGINES, boost / scaledMass * oldSpeed);
     }
 
     private double upwardSpeed(Input control, double mass) {

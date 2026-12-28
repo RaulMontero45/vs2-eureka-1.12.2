@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,powered=false": {
+      "model": "eurekaport:anchor"
+    },
+    "facing=north,powered=true": {
+      "model": "eurekaport:anchor"
+    },
+    "facing=east,powered=false": {
+      "model": "eurekaport:anchor",
+      "y": 90
+    },
+    "facing=east,powered=true": {
+      "model": "eurekaport:anchor",
+      "y": 90
+    },
+    "facing=south,powered=false": {
+      "model": "eurekaport:anchor",
+      "y": 180
+    },
+    "facing=south,powered=true": {
+      "model": "eurekaport:anchor",
+      "y": 180
+    },
+    "facing=west,powered=false": {
+      "model": "eurekaport:anchor",
+      "y": 270
+    },
+    "facing=west,powered=true": {
+      "model": "eurekaport:anchor",
+      "y": 270
+    }
+  }
+}

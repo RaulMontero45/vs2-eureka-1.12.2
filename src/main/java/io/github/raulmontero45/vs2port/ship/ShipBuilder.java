@@ -19,17 +19,22 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3i;
 import org.joml.primitives.AABBdc;
 import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.internal.ships.VsiServerShip;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
 
 /** Turns blocks into a ship, by moving them to the far-away place where that ship's blocks are kept, and back. */
 public final class ShipBuilder {
 
+    /** For everything between two corners, which could be a mistake that takes a whole hill along. */
     public static final int MAX_SIDE = 64;
+    /** For chosen blocks. The place where a ship's blocks are kept is much larger. */
+    public static final int MAX_LENGTH = 512;
 
     private ShipBuilder() { }
 
@@ -38,7 +43,7 @@ public final class ShipBuilder {
         BlockPos min = new BlockPos(Math.min(a.getX(), b.getX()), Math.max(0, Math.min(a.getY(), b.getY())), Math.min(a.getZ(), b.getZ()));
         BlockPos max = new BlockPos(Math.max(a.getX(), b.getX()), Math.min(255, Math.max(a.getY(), b.getY())), Math.max(a.getZ(), b.getZ()));
         BlockPos size = max.subtract(min);
-        checkSize(size);
+        checkSize(size, MAX_SIDE);
         List<BlockPos> blocks = new ArrayList<>();
         for (BlockPos pos : BlockPos.getAllInBox(min, max)) {
             IBlockState state = world.getBlockState(pos);
@@ -64,7 +69,7 @@ public final class ShipBuilder {
         }
         if (unique.isEmpty()) return null;
         BlockPos size = max.subtract(min);
-        checkSize(size);
+        checkSize(size, MAX_LENGTH);
         List<BlockPos> blocks = new ArrayList<>(unique);
 
         BlockPos middle = min.add(size.getX() / 2, size.getY() / 2, size.getZ() / 2);
@@ -74,13 +79,23 @@ public final class ShipBuilder {
         BlockPos offset = new BlockPos(home.x, home.y, home.z).subtract(middle);
         List<BlockPos> targets = new ArrayList<>();
         for (BlockPos pos : blocks) targets.add(pos.add(offset));
+        // Hold it until it is complete and in its place, like VS2
+        ship.setStatic(true);
         move(world, blocks, targets, Rotation.NONE);
+        // The core places a ship by its center of mass, which only now is known. Without this, the ship would jump to its light side
+        Vector3d center = new Vector3d(ship.getInertiaData().getCenterOfMass());
+        if (center.isFinite()) {
+            Vector3d place = new Vector3d(center).sub(offset.getX(), offset.getY(), offset.getZ());
+            ((VsiServerShip) ship).unsafeSetKinematics(CoreManager.core().newBodyKinematics(new Vector3d(), new Vector3d(),
+                CoreManager.core().newBodyTransform(place, new Quaterniond(), new Vector3d(1, 1, 1), center)));
+        }
+        ship.setStatic(false);
         return ship;
     }
 
-    private static void checkSize(BlockPos size) {
-        if (Math.max(size.getX(), Math.max(size.getY(), size.getZ())) < MAX_SIDE) return;
-        throw new IllegalArgumentException("A ship can be at most " + MAX_SIDE + " blocks long on each side");
+    private static void checkSize(BlockPos size, int most) {
+        if (Math.max(size.getX(), Math.max(size.getY(), size.getZ())) < most) return;
+        throw new IllegalArgumentException("A ship can be at most " + most + " blocks long on each side");
     }
 
     /**

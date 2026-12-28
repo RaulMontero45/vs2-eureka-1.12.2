@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.material.Material;
@@ -61,6 +62,8 @@ public final class BlockPhysics {
     private static final Map<Block, Weight> BY_BLOCK = new IdentityHashMap<>();
     /** Their weight is not reduced for their shape. */
     private static final Set<Block> WHOLE_WEIGHT = new HashSet<>();
+    /** For blocks that get heavier and lighter. */
+    private static final Map<Block, ToDoubleFunction<IBlockState>> BY_STATE = new HashMap<>();
 
     static {
         material(1250, 0.6, 0.3, Material.GRASS, Material.GROUND, Material.TNT);
@@ -129,7 +132,8 @@ public final class BlockPhysics {
                     List<AABBic> boxes = boxes(state);
                     states.put(state, distinct.computeIfAbsent(List.of(boxes, weight.friction, weight.elasticity),
                         key -> solid(boxes, weight)));
-                    masses.put(state, WHOLE_WEIGHT.contains(block) ? weight.mass : weight.mass * filledShare(boxes));
+                    masses.put(state, BY_STATE.containsKey(block) ? BY_STATE.get(block).applyAsDouble(state)
+                        : WHOLE_WEIGHT.contains(block) ? weight.mass : weight.mass * filledShare(boxes));
                 }
             }
         }
@@ -143,6 +147,11 @@ public final class BlockPhysics {
     public static void setWeight(Block block, double mass, double friction, double elasticity) {
         BY_BLOCK.put(block, new Weight(mass, friction, elasticity));
         WHOLE_WEIGHT.add(block);
+    }
+
+    public static void setWeight(Block block, ToDoubleFunction<IBlockState> mass, double friction, double elasticity) {
+        BY_BLOCK.put(block, new Weight(0, friction, elasticity));
+        BY_STATE.put(block, mass);
     }
 
     public int size() { return infos.size(); }

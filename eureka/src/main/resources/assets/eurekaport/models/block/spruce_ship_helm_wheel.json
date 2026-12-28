@@ -1,0 +1,11 @@
+{
+    "parent": "eurekaport:block/template_ship_helm_wheel",
+  "textures": {
+    "log": "blocks/log_spruce",
+    "log_top": "blocks/log_spruce_top",
+    "planks": "blocks/planks_spruce",
+    "iron_block": "blocks/iron_block",
+    "particle": "blocks/planks_spruce",
+    "gold_block": "blocks/gold_block"
+  }
+  }

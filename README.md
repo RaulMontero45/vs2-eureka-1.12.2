@@ -6,7 +6,7 @@ Unofficial, work-in-progress ports of two mods by the Valkyrien Skies team to Mi
 | Mod | Jar | What it adds |
 |---|---|---|
 | [Valkyrien Skies 2](https://github.com/ValkyrienSkies/Valkyrien-Skies-2) | `0-vs2port-….jar` | Ships and their physics |
-| [Eureka](https://github.com/ValkyrienSkies/Eureka) | `eurekaport-….jar` | A helm to steer ships, balloons and floaters. Needs the VS2 port |
+| [Eureka](https://github.com/ValkyrienSkies/Eureka) | `eurekaport-….jar` | Helms, engines, balloons, floaters, anchors and ballast. Needs the VS2 port |
 
 **You can make ships, stand on them, use their blocks, and steer them with Eureka.** They sail, or fly with balloons, and
 are saved with the world. See the milestones below for what comes next. This project is not made or endorsed by the
@@ -18,7 +18,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 2. ~~A block becomes a ship that falls and lands~~ (done)
 3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done, but not tested with several players yet)
 4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
-5. ~~Players can steer ships~~ (done, without engines yet)
+5. ~~Players can steer ships~~ (done, with everything Eureka has for it)
 6. ~~A command turns ships back into blocks~~ (done)
 7. ~~Addons get an API~~ (done, see [Making an addon](docs/addons.md). It may still change)
 
@@ -50,9 +50,15 @@ The ship snaps to the nearest quarter turn. If other blocks are in the way, noth
 
 ### Steering with Eureka
 
-The helm, balloon and floater behave like in the original Eureka. They are in the Transportation tab, and have
-the same recipes as there. Put an **Oak Ship Helm** on what you build before you make it a ship, or place it on a ship
-later. Right-click it to sit down.
+The blocks behave like in the original Eureka. They have their own creative tab, "VS Eureka", and the same recipes as
+there, except for the engine: it takes a furnace and stone slabs, because 1.12.2 has no blast furnace or smooth stone.
+
+1. Build something that stands on the ground, and put a **ship helm** on it. Every block that touches it, also at a corner,
+   becomes part of the ship, except for natural ground such as dirt, sand, stone and leaves.
+2. Right-click the helm and press **Assemble**.
+3. Right-click the helm again to steer.
+4. Sneak and right-click it with an empty hand for the menu, or right-click it while you steer. **Align** turns the ship to the nearest quarter turn, and **Disassemble** also
+   turns it back into blocks. If other blocks are in the way, it stays a ship and you are told where they are.
 
 | Key | What it does |
 |---|---|
@@ -64,15 +70,21 @@ later. Right-click it to sit down.
 
 - Each **balloon** lifts 5000 kg, and `/vs2 list` tells how heavy your ship is. Arrows pop balloons.
 - **Floaters** make a ship float higher in water. A redstone signal weakens them.
-- A ship without engines goes up to 3 blocks per second, like in Eureka. Water slows it down, a small raft to about 2.
+- **Ballast** weighs 9400 kg, and less with a redstone signal.
+- An **anchor** with a redstone signal holds the ship exactly where it is. Stop first: when the anchor
+  lets go, the ship continues with the speed it had before.
+- A **ship engine** burns anything a furnace does. It takes about half a minute to heat up, and a redstone signal stops it from
+  taking more fuel. Without engines, a ship goes up to 3 blocks per second. Water slows it down, a small raft to about 2.
 - Let go of V and wait a moment before you press C, or the ship keeps sinking.
 
 ### Known gaps
 
-- From Eureka, engines, anchors, ballast, the helm's menu, other wood types and balloon colors are missing. The helm's
-  wheel does not turn.
-- Sounds and particles from ship blocks are missing, and so are the cracks while breaking one.
-- Mobs don't find their way on ships, and other players and mobs on a moving ship may look jittery.
+- Not tested yet: servers, and more than one player.
+- From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
+  doesn't have those materials. So are its settings, and what it adds for other mods.
+- Item frames and paintings on ships don't work.
+- Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned or tilted, they may take a
+  wrong step.
 
 ### Forgelin
 

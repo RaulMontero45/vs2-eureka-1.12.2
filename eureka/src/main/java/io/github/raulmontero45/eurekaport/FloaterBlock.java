@@ -7,7 +7,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyInteger;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -23,7 +22,7 @@ public final class FloaterBlock extends Block {
         // The same strength against explosions as in Eureka, because this game version counts it differently
         setResistance(10 / 3F);
         setSoundType(SoundType.CLOTH);
-        setCreativeTab(CreativeTabs.TRANSPORTATION);
+        setCreativeTab(EurekaPort.TAB);
         setRegistryName("eurekaport", "floater");
         setTranslationKey("eurekaport.floater");
         setDefaultState(blockState.getBaseState().withProperty(POWER, 0));

@@ -13,6 +13,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.WorldSavedData;
@@ -64,16 +65,26 @@ public final class Helms extends WorldSavedData {
         int helms = helms(after) - helms(before);
         int balloons = balloons(after) - balloons(before);
         int floaters = FloaterBlock.strength(after) - FloaterBlock.strength(before);
-        if (helms == 0 && balloons == 0 && floaters == 0) return;
+        int anchors = AnchorBlock.count(after) - AnchorBlock.count(before);
+        int anchorsActive = AnchorBlock.countActive(after) - AnchorBlock.countActive(before);
+        if (helms == 0 && balloons == 0 && floaters == 0 && anchors == 0 && anchorsActive == 0) return;
         EurekaControl control = controls.computeIfAbsent(ship.getId(), id -> new EurekaControl());
         control.helms += helms;
         control.balloons += balloons;
         control.floaters += floaters;
+        control.anchors += anchors;
+        control.anchorsActive += anchorsActive;
         markDirty();
     }
 
-    private static int helms(IBlockState state) { return state.getBlock() == HelmBlock.INSTANCE ? 1 : 0; }
-    private static int balloons(IBlockState state) { return state.getBlock() == BalloonBlock.INSTANCE ? 1 : 0; }
+    private static int helms(IBlockState state) { return state.getBlock() instanceof HelmBlock ? 1 : 0; }
+    private static int balloons(IBlockState state) { return state.getBlock() instanceof BalloonBlock ? 1 : 0; }
+
+    /** Of the ship whose blocks are kept at this place. Null if it has nothing from this mod, or there is no ship. */
+    static EurekaControl controlAt(World world, BlockPos pos) {
+        Ship ship = ShipApi.shipAt(world, pos);
+        return ship == null || current == null ? null : current.controls.get(ship.getId());
+    }
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
@@ -86,6 +97,7 @@ public final class Helms extends WorldSavedData {
     }
 
     private void update(Ship ship, EurekaControl control) {
+        control.collectPower();
         ShipDriver driver = ShipApi.driverOf(ship);
         control.player = driver == null ? null
             : new EurekaControl.Input(driver.ahead(), driver.forward(), driver.left(), driver.up(), driver.sprint(), driver.cruise());
@@ -114,6 +126,20 @@ public final class Helms extends WorldSavedData {
         }
     }
 
+    /** For the test: how a ship is saved that cruises with everything on board. */
+    static NBTTagCompound cruisingExample() {
+        Helms helms = new Helms(NAME);
+        EurekaControl control = new EurekaControl();
+        control.helms = 1;
+        control.balloons = 2;
+        control.floaters = 15;
+        control.anchors = 1;
+        control.control = new EurekaControl.Input(EnumFacing.WEST, 1, -1, 0, false, false);
+        control.cruising = true;
+        helms.controls.put(5L, control);
+        return helms.writeToNBT(new NBTTagCompound());
+    }
+
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         NBTTagList list = tag.getTagList("ships", 10);
@@ -123,6 +149,8 @@ public final class Helms extends WorldSavedData {
             control.helms = one.getInteger("helms");
             control.balloons = one.getInteger("balloons");
             control.floaters = one.getInteger("floaters");
+            control.anchors = one.getInteger("anchors");
+            control.anchorsActive = one.getInteger("anchorsActive");
             if (one.hasKey("cruise")) {
                 int[] cruise = one.getIntArray("cruise");
                 control.control = new EurekaControl.Input(EnumFacing.byHorizontalIndex(cruise[0]), cruise[1], cruise[2], cruise[3], false, false);
@@ -143,6 +171,8 @@ public final class Helms extends WorldSavedData {
             one.setInteger("helms", control.helms);
             one.setInteger("balloons", control.balloons);
             one.setInteger("floaters", control.floaters);
+            one.setInteger("anchors", control.anchors);
+            one.setInteger("anchorsActive", control.anchorsActive);
             EurekaControl.Input input = control.control;
             if (control.cruising && input != null) {
                 one.setIntArray("cruise", new int[] {input.ahead().getHorizontalIndex(), input.forward(), input.left(), input.up()});

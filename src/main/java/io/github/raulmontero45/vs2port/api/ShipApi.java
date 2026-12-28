@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -107,6 +108,11 @@ public final class ShipApi {
         BlockPhysics.setWeight(block, kilograms, friction, elasticity);
     }
 
+    /** Like the other one, for a block whose weight depends on its state. */
+    public static void setBlockWeight(Block block, ToDoubleFunction<IBlockState> kilograms, double friction, double elasticity) {
+        BlockPhysics.setWeight(block, kilograms, friction, elasticity);
+    }
+
     /** Hears about every block that changes on a ship, also while the ship is being made. Game thread of the server. */
     public static void onBlockChange(BlockListener listener) { BLOCK_LISTENERS.add(listener); }
 
@@ -122,9 +128,12 @@ public final class ShipApi {
      * @param place where the player sits, among the ship's own blocks
      * @param ahead the direction that counts as forward
      */
-    public static boolean sit(EntityPlayer player, BlockPos block, Vec3d place, EnumFacing ahead) {
+    public static boolean sit(EntityPlayer player, BlockPos block, Vec3d place, EnumFacing ahead) { return sit(player, block, place, ahead, false); }
+
+    /** Like the other one. With {@code standing}, the player looks as if they stand there, for places without a chair. */
+    public static boolean sit(EntityPlayer player, BlockPos block, Vec3d place, EnumFacing ahead, boolean standing) {
         if (shipAt(player.world, block) == null) return false;
-        ShipSeat seat = new ShipSeat(player.world, block, place, ahead);
+        ShipSeat seat = new ShipSeat(player.world, block, place, ahead, standing);
         player.world.spawnEntity(seat);
         if (player.startRiding(seat)) return true;
         seat.setDead();

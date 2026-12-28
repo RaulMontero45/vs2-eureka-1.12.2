@@ -1,0 +1,6 @@
+{
+  "parent": "eurekaport:block/engine",
+  "textures": {
+    "front": "eurekaport:blocks/engine_front_on_4"
+  }
+}

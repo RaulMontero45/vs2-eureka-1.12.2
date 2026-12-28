@@ -1,0 +1,25 @@
+{
+  "type": "forge:ore_shaped",
+  "pattern": [
+    "#i#",
+    " i ",
+    "iIi"
+  ],
+  "key": {
+    "#": {
+      "item": "minecraft:lead"
+    },
+    "i": {
+      "type": "forge:ore_dict",
+      "ore": "ingotIron"
+    },
+    "I": {
+      "type": "forge:ore_dict",
+      "ore": "blockIron"
+    }
+  },
+  "result": {
+    "item": "eurekaport:anchor",
+    "count": 1
+  }
+}

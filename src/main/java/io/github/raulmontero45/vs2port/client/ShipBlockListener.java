@@ -34,5 +34,5 @@ public final class ShipBlockListener implements IWorldEventListener {
     @Override public void onEntityRemoved(Entity entity) { }
     @Override public void broadcastSound(int id, BlockPos pos, int data) { }
     @Override public void playEvent(EntityPlayer player, int type, BlockPos pos, int data) { }
-    @Override public void sendBlockBreakProgress(int breakerId, BlockPos pos, int progress) { }
+    @Override public void sendBlockBreakProgress(int breakerId, BlockPos pos, int progress) { ShipRenderer.INSTANCE.crack(breakerId, pos, progress); }
 }

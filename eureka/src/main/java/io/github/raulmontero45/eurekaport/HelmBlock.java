@@ -1,26 +1,26 @@
 package io.github.raulmontero45.eurekaport;
 
 import io.github.raulmontero45.vs2port.api.ShipApi;
-import net.minecraft.block.BlockStairs;
-import net.minecraft.util.math.Vec3d;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.block.BlockHorizontal;
+import net.minecraft.block.BlockStairs;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.BlockFaceShape;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import org.valkyrienskies.core.api.ships.Ship;
@@ -28,17 +28,19 @@ import org.valkyrienskies.core.api.ships.Ship;
 /** The wheel of a ship. Its front is where the player sits. Translated from Eureka's ShipHelmBlock (Apache-2.0). */
 public final class HelmBlock extends BlockHorizontal {
 
-    public static final HelmBlock INSTANCE = new HelmBlock();
+    /** Eureka's crimson and warped ones need wood that this game version doesn't have. */
+    public static final List<HelmBlock> ALL = Stream.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak").map(HelmBlock::new).toList();
+    public static final HelmBlock OAK = ALL.get(0);
     private static final AxisAlignedBB BOX = new AxisAlignedBB(0.125, 0, 0.125, 0.875, 0.8125, 0.875);
     private static final AxisAlignedBB BASE = new AxisAlignedBB(0.125, 0, 0.125, 0.875, 0.125, 0.875);
 
-    private HelmBlock() {
+    private HelmBlock(String wood) {
         super(Material.WOOD);
         setHardness(2.5F);
         setSoundType(SoundType.WOOD);
-        setCreativeTab(CreativeTabs.TRANSPORTATION);
-        setRegistryName("eurekaport", "oak_ship_helm");
-        setTranslationKey("eurekaport.oak_ship_helm");
+        setCreativeTab(EurekaPort.TAB);
+        setRegistryName("eurekaport", wood + "_ship_helm");
+        setTranslationKey("eurekaport." + wood + "_ship_helm");
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
     }
 
@@ -46,14 +48,22 @@ public final class HelmBlock extends BlockHorizontal {
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (world.isRemote) return true;
         Ship ship = ShipApi.shipAt(world, pos);
-        if (ship == null) {
-            player.sendStatusMessage(new TextComponentTranslation("eurekaport.helm.no_ship"), true);
+        // Also for who already steers, so that they can turn the ship back into blocks
+        if (ship == null || player.isSneaking() || ShipApi.shipRiddenBy(player) == ship) {
+            player.openGui(EurekaPort.instance, EurekaGui.HELM, world, pos.getX(), pos.getY(), pos.getZ());
             return true;
         }
         if (player.isRiding()) return true;
-        ShipApi.sit(player, pos, seat(world, pos, state.getValue(FACING)), state.getValue(FACING).getOpposite());
+        EnumFacing front = state.getValue(FACING);
+        Vec3d seat = seat(world, pos, front);
+        // Eureka tells a chair from an empty place in the same way: only on a chair, the player is closer to the helm
+        boolean chair = Math.abs(seat.x + seat.z - pos.getX() - pos.getZ() - 1 - front.getXOffset() - front.getZOffset()) > 0.05;
+        ShipApi.sit(player, pos, seat, front.getOpposite(), !chair);
         return true;
     }
+
+    @Override public boolean hasTileEntity(IBlockState state) { return true; }
+    @Override public TileEntity createTileEntity(World world, IBlockState state) { return new HelmTile(); }
 
     /** One block in front of the helm, at the height of what is there to sit on. */
     private static Vec3d seat(World world, BlockPos helm, EnumFacing front) {

@@ -77,5 +77,8 @@ public class ShipStick {
 - **`ShipApi.core()` is vs-core's own interface**, with events such as ships loading and colliding, and saving your own data
   with a ship. Those are the same as in the original VS2, but only the ship load event has been tested here.
 
+- **What blocks make appears at the ship by itself**: sounds, particles, and entities such as dropped items. Make them at
+  the block's own position in the shipyard, like in any other mod.
+
 Not there yet, compared to VS2: events around drawing a ship, block entities that get physics ticks by themselves, and
 setting block weights with JSON files. Use `ShipApi.setBlockWeight` instead of the last one.

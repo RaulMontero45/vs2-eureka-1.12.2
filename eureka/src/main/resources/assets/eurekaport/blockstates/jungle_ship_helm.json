@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "eurekaport:jungle_ship_helm_base"
+    },
+    "facing=east": {
+      "model": "eurekaport:jungle_ship_helm_base",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "eurekaport:jungle_ship_helm_base",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "eurekaport:jungle_ship_helm_base",
+      "y": 270
+    }
+  }
+}
