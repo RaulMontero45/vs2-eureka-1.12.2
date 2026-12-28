@@ -2,20 +2,28 @@ package io.github.raulmontero45.vs2port.api;
 
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.BlockPhysics;
+import io.github.raulmontero45.vs2port.ship.ShipBuilder;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import io.github.raulmontero45.vs2port.ship.Ships;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import org.valkyrienskies.core.api.VsCoreApi;
 import org.valkyrienskies.core.api.events.PhysTickEvent;
+import org.valkyrienskies.core.api.ships.QueryableShipData;
+import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.PhysLevel;
 
@@ -32,6 +40,61 @@ public final class ShipApi {
 
     /** The ship whose blocks are kept at this place, or null. Works on both sides. */
     public static Ship shipAt(World world, BlockPos pos) { return Ships.owning(world, pos); }
+
+    /** The ship with this {@link Ship#getId() number} in this world's dimension, or null. Works on both sides. */
+    public static Ship ship(World world, long id) {
+        QueryableShipData<? extends Ship> ships = Ships.of(world);
+        Ship ship = ships == null ? null : ships.getById(id);
+        return ship != null && ship.getChunkClaimDimension().equals(ShipServer.dimensionId(world)) ? ship : null;
+    }
+
+    /** The ships whose outer box touches this one, which is a place in the world. Works on both sides. */
+    public static Iterable<? extends Ship> shipsTouching(World world, AxisAlignedBB box) { return Ships.touching(world, box); }
+
+    /** The ship this entity steers or whose seat it sits on, or null. Works on both sides. */
+    public static Ship shipRiddenBy(Entity entity) {
+        Entity seat = entity.getRidingEntity();
+        return seat instanceof ShipSeat ? ((ShipSeat) seat).getShip() : null;
+    }
+
+    /**
+     * Where a place among the ship's own blocks is in the world, as of this tick, like in VS2. While drawing, use
+     * {@code ((ClientShip) ship).getRenderTransform()} instead, which moves smoothly between ticks.
+     */
+    public static Vec3d toWorld(Ship ship, Vec3d place) { return Ships.transform(ship.getShipToWorld(), place); }
+
+    /** Like the other one, for a place that may or may not be on a ship. If it isn't, it stays the same. */
+    public static Vec3d toWorld(World world, Vec3d place) {
+        Ship ship = shipAt(world, new BlockPos(place));
+        return ship == null ? place : toWorld(ship, place);
+    }
+
+    /** The opposite of {@link #toWorld(Ship, Vec3d)}. */
+    public static Vec3d toShip(Ship ship, Vec3d place) { return Ships.transform(ship.getWorldToShip(), place); }
+
+    /**
+     * Turns these blocks into one ship, except for air and liquids. They don't have to touch each other. Server side.
+     *
+     * @return null if no blocks are left
+     * @throws IllegalArgumentException if they are too far apart or already on a ship; the message is fit for players
+     */
+    public static Ship makeShip(World world, Collection<BlockPos> blocks) {
+        return ShipBuilder.build(CoreManager.ships().getShips(), (WorldServer) world, blocks);
+    }
+
+    /**
+     * Turns a ship back into blocks where it is, at the nearest quarter turn. Server side.
+     *
+     * @return how many blocks it had
+     * @throws IllegalArgumentException if something is in the way, or the ship is tilted too far; the message is fit for players
+     */
+    public static int unmakeShip(World world, Ship ship) {
+        if (!ship.getChunkClaimDimension().equals(ShipServer.dimensionId(world))) throw new IllegalArgumentException("That ship is in another dimension");
+        return ShipBuilder.land(CoreManager.ships(), (WorldServer) world, (ServerShip) ship);
+    }
+
+    /** What vs-core itself offers addons, such as events and saving extra data with a ship. */
+    public static VsCoreApi core() { return CoreManager.core(); }
 
     /** Every ship, in all dimensions. Server side; empty when no world is open. */
     public static Iterable<? extends Ship> allShips() {

@@ -20,7 +20,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
 5. ~~Players can steer ships~~ (done, without engines yet)
 6. ~~A command turns ships back into blocks~~ (done)
-7. Addons get an API (a first version exists, and Eureka uses it) (saving and loading ships already works)
+7. ~~Addons get an API~~ (done, see [Making an addon](docs/addons.md). It may still change)
 
 ## Installing
 
@@ -97,7 +97,8 @@ You need a Java 25 JDK, with `JAVA_HOME` pointing at it. On Windows, clone into 
 If the game freezes at startup right after the `LWJGL Version` log line, Windows' hardware information service (WMI) is
 not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JVM arguments.
 
-[docs/internals.md](docs/internals.md) explains how the code fits together.
+[docs/internals.md](docs/internals.md) explains how the code fits together, and [docs/addons.md](docs/addons.md) how to
+make your own addon.
 
 ## Credits and license
 

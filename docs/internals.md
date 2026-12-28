@@ -23,7 +23,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipCollision` | Stops entities at ship blocks |
 | `ship.ShipDragger` | Carries entities along with their ship |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
-| `api.ShipApi`, `api.ShipDriver` | What addons may use |
+| `api.ShipApi`, `api.ShipDriver` | What addons may use, see [addons.md](addons.md) |
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |

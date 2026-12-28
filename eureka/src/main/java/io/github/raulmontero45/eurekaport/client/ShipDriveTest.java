@@ -3,12 +3,12 @@ package io.github.raulmontero45.eurekaport.client;
 import io.github.raulmontero45.eurekaport.BalloonBlock;
 import io.github.raulmontero45.eurekaport.HelmBlock;
 import io.github.raulmontero45.vs2port.AutoTest;
-import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Port;
+import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.client.ShipControls;
-import io.github.raulmontero45.vs2port.ship.ShipBuilder;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
-import io.github.raulmontero45.vs2port.ship.Ships;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.settings.KeyBinding;
@@ -17,11 +17,15 @@ import net.minecraft.init.Blocks;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import org.joml.Vector3d;
-import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /** Takes the helm of a new ship and steers it with the real keys: either one with balloons in the air, or a raft on water. */
@@ -39,11 +43,29 @@ public final class ShipDriveTest implements AutoTest.Step {
     private Vector3d from;
     private Vector3d heading;
     private double farthest;
+    private double farthestDrawn;
+    private int frames;
     private String problem = "";
+    /** What went wrong on the server at the end. Empty if nothing did. */
+    private volatile String serverProblem;
+    private volatile long loaded = -1;
 
     public ShipDriveTest(boolean water) {
         this.water = water;
         name = water ? "sail test" : "flight test";
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    /** What the player sees: how far the seat is from its place on the drawn ship. */
+    @SubscribeEvent
+    public void onDraw(RenderWorldLastEvent event) {
+        if (step < 3 || step > 7 || mc.player == null || !(mc.player.getRidingEntity() instanceof ShipSeat seat)) return;
+        if (!(ShipApi.shipRiddenBy(mc.player) instanceof ClientShip ship)) return;
+        double part = event.getPartialTicks();
+        Vector3d at = new Vector3d(seat.prevPosX, seat.prevPosY, seat.prevPosZ).lerp(new Vector3d(seat.posX, seat.posY, seat.posZ), part);
+        ship.getRenderTransform().getWorldToShip().transformPosition(at).sub(helm.getX(), helm.getY(), helm.getZ());
+        farthestDrawn = Math.max(farthestDrawn, at.distance(0.5, 0.1, 1.5));
+        frames++;
     }
 
     /** Returns null while running, then whether it passed. */
@@ -63,13 +85,19 @@ public final class ShipDriveTest implements AutoTest.Step {
             mc.getIntegratedServer().addScheduledTask(() -> build(mc.getIntegratedServer().getWorld(0), mc.getIntegratedServer().getPlayerList().getPlayers().get(0)));
             return next("");
         }
-        Ship ship = helm == null ? null : Ships.owning(mc.world, helm);
+        if (serverProblem != null && !serverProblem.isEmpty()) return fail(serverProblem);
+        Ship ship = helm == null ? null : ShipApi.shipAt(mc.world, helm);
+        if (step == 10) {
+            if (serverProblem == null || ship != null) return wait("the ship is not gone");
+            VS2Port.LOGGER.info("[{}] PASSED: the addon API turned the ship back into blocks", name);
+            return true;
+        }
         if (ship == null) return wait("the client does not have the ship");
         Vector3d at = new Vector3d(ship.getTransform().getPositionInWorld());
         Vector3d ahead = ship.getShipToWorld().transformDirection(new Vector3d(0, 0, -1));
         if (step > 2 && (step < 8 || step == 8 && ticks < 10)) {
             if (!(player.getRidingEntity() instanceof ShipSeat)) return wait("the player lost the helm");
-            Vec3d seat = Ships.transform(ship.getWorldToShip(), player.getRidingEntity().getPositionVector()).subtract(new Vec3d(helm));
+            Vec3d seat = ShipApi.toShip(ship, player.getRidingEntity().getPositionVector()).subtract(new Vec3d(helm));
             farthest = Math.max(farthest, seat.distanceTo(new Vec3d(0.5, 0.1, 1.5)));
         }
         String where = "at " + at + ", speed " + ship.getVelocity() + ", moved from " + from;
@@ -80,6 +108,8 @@ public final class ShipDriveTest implements AutoTest.Step {
                 return next("the ship is at rest at height " + at.y);
             case 2:
                 if (ticks < 10 || !(player.getRidingEntity() instanceof ShipSeat)) return wait("the player is not at the helm");
+                if (ShipApi.shipRiddenBy(player) != ship || ShipApi.ship(mc.world, ship.getId()) != ship) return fail("the API does not find the ship");
+                if (loaded != ship.getId()) return fail("the core did not tell that the ship loaded");
                 from = at;
                 heading = ahead;
                 hold(mc.gameSettings.keyBindForward, true);
@@ -145,15 +175,17 @@ public final class ShipDriveTest implements AutoTest.Step {
                 if (ticks == 5) hold(ShipControls.CRUISE, false);
                 if (ticks < 10) return null;
                 hold(mc.gameSettings.keyBindSneak, true);
-                return ticks < 20 ? null : next(String.format("the seat was at most %.2f blocks off", farthest));
+                return ticks < 20 ? null : next(String.format("the seat was at most %.2f blocks off, and %.2f in %d drawn frames", farthest, farthestDrawn, frames));
             case 9:
                 hold(mc.gameSettings.keyBindSneak, false);
                 if (ticks < 80 || player.isRiding() || !player.onGround || ship.getVelocity().length() > 0.1) return wait("not at rest after leaving: " + where + ", player at " + player.getPositionVector());
                 if (farthest > 0.2) return fail("the seat was " + farthest + " blocks away from its place");
-                Vec3d feet = Ships.transform(ship.getWorldToShip(), player.getPositionVector()).subtract(new Vec3d(helm));
+                if (frames == 0 || farthestDrawn > 0.2) return fail("the seat was drawn " + farthestDrawn + " blocks away from its place");
+                Vec3d feet = ShipApi.toShip(ship, player.getPositionVector()).subtract(new Vec3d(helm));
                 if (Math.abs(feet.y) > 0.2) return fail("the player is not on deck but at " + feet);
-                VS2Port.LOGGER.info("[{}] PASSED: let go of the helm, the ship stopped, and the player stands on deck", name);
-                return true;
+                long id = ship.getId();
+                mc.getIntegratedServer().addScheduledTask(() -> serverProblem = unmake(mc.getIntegratedServer().getWorld(0), id));
+                return next("let go of the helm, the ship stopped, and the player stands on deck");
             default:
                 throw new IllegalStateException();
         }
@@ -179,12 +211,42 @@ public final class ShipDriveTest implements AutoTest.Step {
         if (!water) {
             for (int x = -2; x <= 2; x += 4) for (int z = -2; z <= 2; z += 4) world.setBlockState(middle.add(x, 1, z), BalloonBlock.INSTANCE.getDefaultState());
         }
-        ServerShip ship = ShipBuilder.build(CoreManager.ships().getShips(), world, middle.add(-2, 0, -2), middle.add(2, 1, 2));
+        List<BlockPos> blocks = new ArrayList<>();
+        for (BlockPos pos : BlockPos.getAllInBox(middle.add(-2, 0, -2), middle.add(2, 1, 2))) blocks.add(pos.toImmutable());
+        ShipApi.core().getShipLoadEvent().on((event, handler) -> {
+            loaded = event.getShip().getId();
+            handler.unregister();
+        });
+        Ship ship = ShipApi.makeShip(world, blocks);
         Vector3d home = ship.getWorldToShip().transformPosition(new Vector3d(wheel.getX() + 0.5, wheel.getY() + 0.5, wheel.getZ() + 0.5));
         player.capabilities.isFlying = false;
         player.sendPlayerAbilities();
         player.connection.setPlayerLocation(middle.getX() + 0.5, middle.getY() + 1.2, middle.getZ() + 1.5, 180, 20);
         helm = new BlockPos(home.x, home.y, home.z);
+    }
+
+    /** Returns what went wrong, or nothing. Tries both what must and what must not work. */
+    private String unmake(WorldServer world, long id) {
+        Ship ship = ShipApi.ship(world, id);
+        try {
+            ShipApi.makeShip(world, List.of(helm));
+            return "made a ship out of a part of a ship";
+        } catch (IllegalArgumentException expected) {
+            if (world.isAirBlock(helm)) return "the helm is gone";
+        }
+        Vec3d wheel = new Vec3d(helm).add(0.5, 0.5, 0.5);
+        Vec3d inWorld = ShipApi.toWorld(world, wheel);
+        if (ShipApi.toShip(ship, inWorld).distanceTo(wheel) > 0.001 || !ShipApi.toWorld(world, inWorld).equals(inWorld)) return "converting places went wrong";
+        boolean near = false;
+        for (Ship other : ShipApi.shipsTouching(world, new AxisAlignedBB(new BlockPos(inWorld)))) near |= other.getId() == id;
+        if (!near) return "the ship is not found where it is";
+        // 25 planks, the helm and the balloons
+        int blocks = ShipApi.unmakeShip(world, ship);
+        if (blocks != (water ? 26 : 30)) return "the ship had " + blocks + " blocks";
+        for (BlockPos pos : BlockPos.getAllInBox(new BlockPos(inWorld).add(-1, -1, -1), new BlockPos(inWorld).add(1, 1, 1))) {
+            if (world.getBlockState(pos).getBlock() == HelmBlock.INSTANCE) return "";
+        }
+        return "the helm is not where the ship was";
     }
 
     private static void hold(KeyBinding key, boolean down) { KeyBinding.setKeyBindState(key.getKeyCode(), down); }

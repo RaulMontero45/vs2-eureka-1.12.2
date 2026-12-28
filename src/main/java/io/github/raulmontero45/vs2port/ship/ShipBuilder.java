@@ -1,7 +1,11 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.CoreManager;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -34,15 +38,34 @@ public final class ShipBuilder {
         BlockPos min = new BlockPos(Math.min(a.getX(), b.getX()), Math.max(0, Math.min(a.getY(), b.getY())), Math.min(a.getZ(), b.getZ()));
         BlockPos max = new BlockPos(Math.max(a.getX(), b.getX()), Math.min(255, Math.max(a.getY(), b.getY())), Math.max(a.getZ(), b.getZ()));
         BlockPos size = max.subtract(min);
-        if (Math.max(size.getX(), Math.max(size.getY(), size.getZ())) >= MAX_SIDE) {
-            throw new IllegalArgumentException("A ship can be at most " + MAX_SIDE + " blocks long on each side");
-        }
+        checkSize(size);
         List<BlockPos> blocks = new ArrayList<>();
         for (BlockPos pos : BlockPos.getAllInBox(min, max)) {
             IBlockState state = world.getBlockState(pos);
             if (!world.isAirBlock(pos) && !state.getMaterial().isLiquid()) blocks.add(pos.toImmutable());
         }
-        if (blocks.isEmpty()) return null;
+        return build(ships, world, blocks);
+    }
+
+    /** These blocks become one ship, except for air and liquids. Returns null if nothing is left. */
+    public static ServerShip build(VsiServerShipWorld ships, WorldServer world, Collection<BlockPos> wanted) {
+        Set<BlockPos> unique = new LinkedHashSet<>();
+        BlockPos min = null;
+        BlockPos max = null;
+        for (BlockPos pos : wanted) {
+            if (CoreManager.isShipyard(pos.getX() >> 4, pos.getZ() >> 4)) throw new IllegalArgumentException("That is already part of a ship");
+            if (world.isAirBlock(pos) || world.getBlockState(pos).getMaterial().isLiquid()) continue;
+            unique.add(pos.toImmutable());
+            min = min == null ? pos : new BlockPos(Math.min(min.getX(), pos.getX()), Math.min(min.getY(), pos.getY()), Math.min(min.getZ(), pos.getZ()));
+            max = max == null ? pos : new BlockPos(Math.max(max.getX(), pos.getX()), Math.max(max.getY(), pos.getY()), Math.max(max.getZ(), pos.getZ()));
+            // A position that changes later must not change the corners
+            min = min.toImmutable();
+            max = max.toImmutable();
+        }
+        if (unique.isEmpty()) return null;
+        BlockPos size = max.subtract(min);
+        checkSize(size);
+        List<BlockPos> blocks = new ArrayList<>(unique);
 
         BlockPos middle = min.add(size.getX() / 2, size.getY() / 2, size.getZ() / 2);
         ServerShip ship = ships.createNewShipAtBlock(
@@ -53,6 +76,11 @@ public final class ShipBuilder {
         for (BlockPos pos : blocks) targets.add(pos.add(offset));
         move(world, blocks, targets, Rotation.NONE);
         return ship;
+    }
+
+    private static void checkSize(BlockPos size) {
+        if (Math.max(size.getX(), Math.max(size.getY(), size.getZ())) < MAX_SIDE) return;
+        throw new IllegalArgumentException("A ship can be at most " + MAX_SIDE + " blocks long on each side");
     }
 
     /**
