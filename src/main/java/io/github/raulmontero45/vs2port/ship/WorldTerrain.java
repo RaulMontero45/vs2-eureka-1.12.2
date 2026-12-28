@@ -1,0 +1,106 @@
+package io.github.raulmontero45.vs2port.ship;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
+import org.valkyrienskies.core.internal.VsiCore;
+import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
+
+/** Keeps the core's copy of one world's blocks in step with the chunks the game has loaded. */
+final class WorldTerrain {
+
+    private static final int SECTIONS = 16;
+    /** Ground chunks sent per tick. Many load at once when a world opens, and that must not freeze the game. */
+    private static final int GROUND_CHUNKS_PER_TICK = 48;
+
+    final WorldServer world;
+    private final VsiCore core;
+    private final BlockPhysics blocks;
+    private final Set<Long> known = new HashSet<>();
+    private final Set<Long> waiting = new LinkedHashSet<>();
+    private final Set<Long> gone = new LinkedHashSet<>();
+    /** Ship chunks that the core wants loaded. */
+    private final Set<Long> wanted = new HashSet<>();
+
+    WorldTerrain(VsiCore core, BlockPhysics blocks, WorldServer world) {
+        this.core = core;
+        this.blocks = blocks;
+        this.world = world;
+        // The game may load chunks around the spawn point before it announces the world
+        for (Chunk chunk : world.getChunkProvider().getLoadedChunks()) chunkLoaded(chunk.x, chunk.z);
+    }
+
+    boolean knows(int x, int z) { return known.contains(ChunkPos.asLong(x, z)); }
+
+    void chunkLoaded(int x, int z) {
+        waiting.add(ChunkPos.asLong(x, z));
+    }
+
+    void chunkUnloaded(int x, int z) {
+        long key = ChunkPos.asLong(x, z);
+        waiting.remove(key);
+        if (known.remove(key)) gone.add(key);
+    }
+
+    void want(int x, int z) { wanted.add(ChunkPos.asLong(x, z)); }
+
+    void unwant(int x, int z) {
+        if (!wanted.remove(ChunkPos.asLong(x, z))) return;
+        Chunk chunk = world.getChunkProvider().loadedChunks.get(ChunkPos.asLong(x, z));
+        if (chunk != null) world.getChunkProvider().queueUnload(chunk);
+    }
+
+    /** What changed since the last call. */
+    List<VsiTerrainUpdate> collectUpdates() {
+        List<VsiTerrainUpdate> updates = new ArrayList<>();
+        // The game doesn't know that ship chunks are in use, so it may have unloaded some
+        for (long key : wanted) if (!known.contains(key)) world.getChunkProvider().provideChunk(x(key), z(key));
+
+        for (long key : gone) {
+            for (int y = 0; y < SECTIONS; y++) updates.add(core.newDeleteTerrainUpdate(x(key), y, z(key)));
+        }
+        gone.clear();
+
+        // Not getLoadedChunk, because that cancels a planned unload
+        Long2ObjectMap<Chunk> loaded = world.getChunkProvider().loadedChunks;
+        int ground = 0;
+        for (Iterator<Long> it = waiting.iterator(); it.hasNext(); ) {
+            long key = it.next();
+            if (!core.isChunkInShipyard(x(key), z(key)) && ++ground > GROUND_CHUNKS_PER_TICK) continue;
+            it.remove();
+            Chunk chunk = loaded.get(key);
+            if (chunk == null) continue;
+            known.add(key);
+            addChunk(chunk, updates);
+        }
+        return updates;
+    }
+
+    private void addChunk(Chunk chunk, List<VsiTerrainUpdate> updates) {
+        ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
+        for (int section = 0; section < SECTIONS; section++) {
+            ExtendedBlockStorage storage = sections[section];
+            if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) {
+                updates.add(core.newEmptyVoxelShapeUpdate(chunk.x, section, chunk.z, true));
+                continue;
+            }
+            VsiTerrainUpdate.Builder builder = core.newDenseTerrainUpdateBuilder(chunk.x, section, chunk.z);
+            for (int x = 0; x < 16; x++)
+                for (int y = 0; y < 16; y++)
+                    for (int z = 0; z < 16; z++)
+                        builder.addBlock(x, y, z, blocks.get(storage.get(x, y, z)).type);
+            updates.add(builder.build());
+        }
+    }
+
+    private static int x(long key) { return (int) key; }
+    private static int z(long key) { return (int) (key >> 32); }
+}

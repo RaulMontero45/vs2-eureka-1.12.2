@@ -16,7 +16,7 @@ repositories {
 
 sourceSets.main.java {
     srcDir '../src/main/java'
-    include 'CoreCheck.java', 'io/github/raulmontero45/vs2port/core/**'
+    include 'CoreCheck.java', 'io/github/raulmontero45/vs2port/core/**' // the game code can't compile here
 }
 
 dependencies {

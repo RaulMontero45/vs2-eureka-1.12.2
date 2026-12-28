@@ -1,61 +1,92 @@
 package io.github.raulmontero45.vs2port;
 
 import io.github.raulmontero45.vs2port.core.CoreHooks;
-import io.github.raulmontero45.vs2port.core.DropTest;
+import io.github.raulmontero45.vs2port.ship.BlockPhysics;
+import io.github.raulmontero45.vs2port.ship.ShipServer;
 import java.nio.file.Path;
-import java.util.Collections;
-import java.util.function.Consumer;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
-import org.valkyrienskies.core.internal.physics.blockstates.VsiBlockState;
 
-/** Owns the one vs-core instance and ticks what runs on it. */
+/** Owns the one vs-core instance and passes the game's events on to the {@link ShipServer}. */
 public final class CoreManager {
 
     private static VsiCore core;
-    private static VsiBlockState fullCube;
-    private static DropTest dropTest;
-    private static Consumer<Boolean> onResult;
+    private static BlockPhysics blocks;
+    private static volatile ShipServer ships;
 
     private CoreManager() { }
 
     static void start(boolean client, Path configDir) {
-        CoreHooks hooks = new CoreHooks(client, configDir, () -> null);
+        CoreHooks hooks = new CoreHooks(client, configDir, () -> ships == null ? null : ships.getShips());
         VsiCoreFactory factory = VsiCoreFactory.getInstance();
         core = client ? factory.newVsCoreClient(hooks) : factory.newVsCoreServer(hooks);
-        // Milestone 2 replaces this with every block in the game
-        fullCube = DropTest.fullCube(core);
-        core.registerBlockStates(Collections.singletonList(fullCube));
         MinecraftForge.EVENT_BUS.register(new CoreManager());
         VS2Port.LOGGER.info("vs-core started ({})", core.getClass().getName());
-        if (client && Boolean.getBoolean("vs2port.autotest")) AutoTest.register();
+        if (client) ClientEvents.register();
     }
 
-    /** Returns false if a test is already running. Server thread only. */
-    static boolean startDropTest(Consumer<String> output, Consumer<Boolean> result) {
-        if (dropTest != null) return false;
-        onResult = result;
-        dropTest = new DropTest(core, fullCube, line -> {
-            VS2Port.LOGGER.info("[drop test] {}", line);
-            output.accept(line);
-        });
-        return true;
+    /** Null when no world is open. */
+    static ShipServer ships() { return ships; }
+
+    /** True for the far-away chunks where the blocks of ships are kept. */
+    public static boolean isShipyard(int chunkX, int chunkZ) {
+        return core != null && core.isChunkInShipyard(chunkX, chunkZ);
     }
 
-    static void stopDropTest() {
-        if (dropTest != null) dropTest.close();
-        dropTest = null;
+    public static void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
+        ShipServer current = ships;
+        if (current != null) current.blockChanged(world, pos, before, after);
+    }
+
+    static void stopShips() {
+        if (ships != null) ships.stop();
+        ships = null;
+    }
+
+    @SubscribeEvent
+    public void onWorldLoad(WorldEvent.Load event) {
+        // Some mods make pretend worlds, which are no WorldServer
+        if (!(event.getWorld() instanceof WorldServer)) return;
+        WorldServer world = (WorldServer) event.getWorld();
+        if (ships == null) {
+            if (world.provider.getDimension() != 0) return;
+            if (blocks == null) {
+                blocks = new BlockPhysics(core);
+                VS2Port.LOGGER.info("Told vs-core about {} block states", blocks.size());
+            }
+            ships = new ShipServer(core, blocks, world);
+        }
+        ships.worldLoaded(world);
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (ships != null && event.getWorld() instanceof WorldServer) ships.worldUnloaded((WorldServer) event.getWorld());
+    }
+
+    @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (ships != null && !event.getWorld().isRemote) ships.chunkLoaded(event.getWorld(), event.getChunk().x, event.getChunk().z);
+    }
+
+    @SubscribeEvent
+    public void onChunkUnload(ChunkEvent.Unload event) {
+        if (ships != null && !event.getWorld().isRemote) ships.chunkUnloaded(event.getWorld(), event.getChunk().x, event.getChunk().z);
     }
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || dropTest == null) return;
-        Boolean result = dropTest.tick();
-        if (result == null) return;
-        dropTest = null;
-        onResult.accept(result);
+        if (ships == null) return;
+        if (event.phase == TickEvent.Phase.START) ships.tickStart();
+        else ships.tickEnd();
     }
 }

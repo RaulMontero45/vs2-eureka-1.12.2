@@ -12,13 +12,19 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `VS2Port` | Mod entry point. Checks that vs-core is there; must not reference its classes |
 | `EarlyLoader` | Gets our jar, and the Kotlin in it, loaded before Forgelin's |
 | `StartupErrorScreen` | Explains installation mistakes to players |
-| `CoreManager` | Creates the single `VsiCore` and runs work on the server tick |
+| `CoreManager` | Creates the single `VsiCore` and passes game events to the ships |
+| `ship.ShipServer` | The ships of the open world: ticks the core and keeps it informed |
+| `ship.WorldTerrain` | Sends one dimension's chunks to the core and keeps ship chunks loaded |
+| `ship.BlockPhysics` | Shape, weight and friction of every block |
+| `ship.ShipBuilder` | Moves blocks out of the world and into a ship |
+| `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
+| `mixin.*` | The two places where Minecraft itself has to change, see below |
 | `core.CoreHooks` | Answers vs-core's questions about the game (config folder, side, settings) |
-| `core.DropTest` | The physics test |
-| `DropTestCommand`, `AutoTest` | Ways to start that test in game |
+| `ShipCommand` | `/vs2` |
+| `ShipTest`, `AutoTest` | The in-game test |
 
-Classes in the `core` package contain no Minecraft code, so `core-check` can compile and run them alone.
-If something breaks, run `core-check` first: if it passes, the problem is on the Minecraft side.
+`core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
+if it passes, the problem is on the Minecraft side.
 
 ## Kotlin and Forgelin
 
@@ -40,7 +46,30 @@ On a client, the core starts paused. Call `pipeline.setArePhysicsRunning(true)`,
 every frame, so that ships freeze when a single-player game is paused.
 
 Before that, block types go in through `registerBlockStates`, and each dimension through `addDimension`.
-Block changes are reported with `onSetBlock`, which also updates the ship's mass.
+Block changes are reported with `onSetBlock`, which also updates the ship's mass. That is why the core has to hear about
+every change to a ship's blocks, even in chunks it has not received yet.
 
-A ship's blocks are stored far away from where the ship appears, in a "chunk claim". `ship.getTransform()` converts
-between the two places.
+## Where a ship's blocks are
+
+A ship's blocks are ordinary blocks in ordinary chunks, stored far away from where the ship appears, in its "chunk
+claim". `ship.getTransform()` converts between the two places. That area is called the shipyard, and
+`core.isChunkInShipyard` recognizes it.
+
+Two Mixins make this work:
+
+- `ChunkProviderServerMixin` makes new shipyard chunks empty instead of generating terrain there.
+- `ChunkMixin` reports every block change to the core, and keeps trees and structures out of the shipyard.
+
+Minecraft saves shipyard chunks like any others. `ShipSave` stores the rest (position, claim and so on) as the core's
+own data. If that file can't be read, the world refuses to open, because continuing would overwrite it.
+
+## Block weights
+
+The numbers come from VS2's `vs_mass` data. Block names changed after 1.12, so here they are chosen by material, with
+exceptions for some blocks. Blocks from other mods get the weight of their material. Partial blocks weigh less, by volume.
+Fences and other blocks that change shape with their neighbors use their unconnected shape for now.
+
+## Testing in game
+
+Start the client with `-Dvs2port.autotest=true`. It opens a flat world, drops a stone block and a small raft with a full
+chest, digs the ground away, closes and reopens the world, and quits with exit code 0 if everything was right.

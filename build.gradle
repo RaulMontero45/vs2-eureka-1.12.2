@@ -125,11 +125,13 @@ cleanroom {
             configure {
                 username = minecraft_username
                 jvmArgs extra_jvm_args.tokenize()
+                systemProperty 'fml.coreMods.load', coremod_plugin_class
             }
         }
         server {
             configure {
                 jvmArgs extra_jvm_args.tokenize()
+                systemProperty 'fml.coreMods.load', coremod_plugin_class
             }
         }
     }

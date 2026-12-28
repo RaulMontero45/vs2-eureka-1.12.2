@@ -1,0 +1,146 @@
+package io.github.raulmontero45.vs2port.ship;
+
+import io.github.raulmontero45.vs2port.VS2Port;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.world.LevelYRange;
+import org.valkyrienskies.core.internal.VsiCore;
+import org.valkyrienskies.core.internal.world.VsiPipeline;
+import org.valkyrienskies.core.internal.world.VsiPlayer;
+import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
+import org.valkyrienskies.core.internal.world.chunks.VsiChunkUnwatchTask;
+import org.valkyrienskies.core.internal.world.chunks.VsiChunkWatchTask;
+import org.valkyrienskies.core.internal.world.chunks.VsiChunkWatchTasks;
+import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
+
+/** The ships of the running game, single-player or server. Exists from when the overworld loads until the game stops. */
+public final class ShipServer {
+
+    public static final LevelYRange Y_RANGE = new LevelYRange(0, 255);
+    private static final double SEA_LEVEL = 63;
+    /** Where the air ends, from VS2. */
+    private static final double ATMOSPHERE_TOP = 962;
+
+    private final VsiCore core;
+    private final BlockPhysics blocks;
+    private final MinecraftServer server;
+    private final VsiPipeline pipeline;
+    private final VsiServerShipWorld ships;
+    private final Map<String, WorldTerrain> worlds = new HashMap<>();
+    private final Set<String> dimensions = new HashSet<>();
+    private final Map<UUID, ShipPlayer> players = new HashMap<>();
+
+    public ShipServer(VsiCore core, BlockPhysics blocks, WorldServer overworld) {
+        this.core = core;
+        this.blocks = blocks;
+        server = overworld.getMinecraftServer();
+        pipeline = ShipSave.load(core, overworld);
+        // On a client the core starts paused, so that ships can freeze when the player pauses the game
+        pipeline.setArePhysicsRunning(true);
+        ships = pipeline.getShipWorld();
+        if (pipeline.isUsingDummyPhysics()) VS2Port.LOGGER.error("The physics engine did not load, so ships won't move");
+    }
+
+    public static String dimensionId(World world) { return "minecraft:dimension:" + world.provider.getDimension(); }
+
+    public VsiServerShipWorld getShips() { return ships; }
+
+    /** May be called from any thread. */
+    public void setPaused(boolean paused) {
+        if (pipeline.getArePhysicsRunning() == paused) pipeline.setArePhysicsRunning(!paused);
+    }
+
+    public void worldLoaded(WorldServer world) {
+        String id = dimensionId(world);
+        if (dimensions.add(id)) ships.addDimension(id, Y_RANGE, new Vector3d(0, -10, 0), SEA_LEVEL, ATMOSPHERE_TOP);
+        worlds.put(id, new WorldTerrain(core, blocks, world));
+    }
+
+    /** The core keeps the dimension, because removing it there could lose its ships. */
+    public void worldUnloaded(WorldServer world) {
+        WorldTerrain terrain = worlds.get(dimensionId(world));
+        if (terrain != null && terrain.world == world) worlds.remove(dimensionId(world));
+    }
+
+    public void chunkLoaded(World world, int x, int z) {
+        WorldTerrain terrain = worlds.get(dimensionId(world));
+        if (terrain != null) terrain.chunkLoaded(x, z);
+    }
+
+    public void chunkUnloaded(World world, int x, int z) {
+        WorldTerrain terrain = worlds.get(dimensionId(world));
+        if (terrain != null) terrain.chunkUnloaded(x, z);
+    }
+
+    public void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
+        if (!server.isCallingFromMinecraftThread()) {
+            BlockPos fixed = pos.toImmutable();
+            server.addScheduledTask(() -> blockChanged(world, fixed, before, after));
+            return;
+        }
+        int chunkX = pos.getX() >> 4;
+        int chunkZ = pos.getZ() >> 4;
+        WorldTerrain terrain = worlds.get(dimensionId(world));
+        // The core must hear about every ship block, because it adds up the ship's weight from these changes.
+        // Ground chunks it doesn't know yet will be sent whole later.
+        if (!core.isChunkInShipyard(chunkX, chunkZ) && (terrain == null || !terrain.knows(chunkX, chunkZ))) return;
+        BlockPhysics.Info old = blocks.get(before);
+        BlockPhysics.Info now = blocks.get(after);
+        if (old.type == now.type && old.mass == now.mass) return;
+        ships.onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimensionId(world), old.type, now.type, old.mass, now.mass);
+    }
+
+    public void tickStart() {
+        Map<UUID, ShipPlayer> online = new HashMap<>();
+        for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
+            ShipPlayer known = players.get(player.getUniqueID());
+            // Respawning gives a player a new entity
+            online.put(player.getUniqueID(), known != null && known.player == player ? known : new ShipPlayer(player));
+        }
+        players.clear();
+        players.putAll(online);
+        ships.setPlayers(new HashSet<VsiPlayer>(online.values()));
+        pipeline.preTickGame();
+    }
+
+    public void tickEnd() {
+        VsiChunkWatchTasks tasks = ships.getChunkWatchTasks();
+        List<VsiChunkWatchTask> watched = new ArrayList<>();
+        List<VsiChunkUnwatchTask> unwatched = new ArrayList<>();
+        for (VsiChunkWatchTask task : tasks.getWatchTasks()) {
+            WorldTerrain terrain = worlds.get(task.getDimensionId());
+            // An unloaded dimension keeps its tasks until it is back
+            if (terrain == null) continue;
+            terrain.want(task.getChunkX(), task.getChunkZ());
+            watched.add(task);
+        }
+        for (VsiChunkUnwatchTask task : tasks.getUnwatchTasks()) {
+            WorldTerrain terrain = worlds.get(task.getDimensionId());
+            if (terrain != null && task.getShouldUnload()) terrain.unwant(task.getChunkX(), task.getChunkZ());
+            unwatched.add(task);
+        }
+        for (Map.Entry<String, WorldTerrain> entry : worlds.entrySet()) {
+            List<VsiTerrainUpdate> updates = entry.getValue().collectUpdates();
+            if (!updates.isEmpty()) ships.addTerrainUpdates(entry.getKey(), updates);
+        }
+        ships.setExecutedChunkWatchTasks(watched, unwatched);
+        pipeline.postTickGame();
+    }
+
+    public void stop() {
+        pipeline.setDeleteResources(true);
+        pipeline.setArePhysicsRunning(true);
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "io.github.raulmontero45.vs2port.mixin",
+  "refmap": "mixins.vs2port.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "minVersion": "0.8",
+  "mixins": [
+    "ChunkMixin",
+    "ChunkProviderServerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -3,20 +3,21 @@
 An unofficial, work-in-progress port of [Valkyrien Skies 2](https://github.com/ValkyrienSkies/Valkyrien-Skies-2)
 to Minecraft 1.12.2, running on [Cleanroom](https://github.com/CleanroomMC/Cleanroom).
 
-**There are no ships to play with yet.** See the milestones below. This project is not made or endorsed by the
+**Ships work, but you can't see them yet.** Blocks can become a ship that falls, lands and is saved with the world. Drawing
+ships comes next, see the milestones below. This project is not made or endorsed by the
 Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Milestones
 
 1. ~~The VS2 physics core runs inside 1.12.2~~ (done)
-2. A block becomes a ship that falls and lands
+2. ~~A block becomes a ship that falls and lands~~ (done)
 3. Ships render and sync in multiplayer
 4. Players can walk on ships and use their blocks
-5. Ships save and load, and addons get an API
+5. Addons get an API (saving and loading ships already works)
 
 ## Installing
 
-There is nothing to play with yet, only the `/vs2test` physics test. To try it, install
+This is for testing only, so use a new world. Install
 [Cleanroom](https://github.com/CleanroomMC/Cleanroom) (tested with 0.7.21-alpha) and put these in your `mods` folder:
 
 1. This mod. **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
@@ -29,6 +30,12 @@ There is nothing to play with yet, only the `/vs2test` physics test. To try it, 
    which Cleanroom asks every player to install.
 
 We found no public license for vs-core, so this project never includes or re-uploads it.
+
+### Trying it
+
+With cheats on, look at a block and run `/vs2 make`. The block becomes a ship and disappears from view, because ships are
+not drawn yet. `/vs2 list` tells where it is and shows it falling. `/vs2 make <x y z> <x y z>` turns everything between
+two corners into one ship, up to 64 blocks on each side. **There is no command yet to turn a ship back into blocks.**
 
 ### Forgelin
 
@@ -45,9 +52,9 @@ You need a Java 25 JDK, with `JAVA_HOME` pointing at it. On Windows, clone into 
 
 | Command | What it does |
 |---|---|
-| `gradlew runClient` | Starts the game with the mod. `/vs2test` runs the physics test |
-| `gradlew runClient -Pextra_jvm_args=-Dvs2port.autotest=true` | Opens a flat world, runs the physics test, then quits |
-| `gradlew -p core-check run` | Runs the same physics test without Minecraft |
+| `gradlew runClient` | Starts the game with the mod |
+| `gradlew runClient -Pextra_jvm_args=-Dvs2port.autotest=true` | Tests real ships in a new flat world, then quits |
+| `gradlew -p core-check run` | Runs a small physics test without Minecraft |
 | `gradlew build` | Builds the jar into `build/libs` |
 
 If the game freezes at startup right after the `LWJGL Version` log line, Windows' hardware information service (WMI) is
@@ -58,6 +65,7 @@ not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JV
 ## Credits and license
 
 Valkyrien Skies 2 and vs-core are by the Valkyrien Skies team. The mod jar also contains a few open source libraries,
-listed in [THIRD_PARTY.md](THIRD_PARTY.md). The code in this repository is licensed under
+listed in [THIRD_PARTY.md](THIRD_PARTY.md). Block weights come from
+Valkyrien Skies 2. The code in this repository is licensed under
 [LGPL-3.0](LICENSE), like Valkyrien Skies 2. The project started from
 [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate).
