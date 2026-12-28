@@ -4,6 +4,7 @@ import io.github.raulmontero45.vs2port.AutoTest;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
+import io.github.raulmontero45.vs2port.ship.ShipRider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
@@ -45,6 +46,7 @@ import org.valkyrienskies.core.api.ships.Ship;
 public final class DeckTest implements AutoTest.Step {
 
     private static final int MAX_TICKS = 300;
+    private static final Vec3d FAR = new Vec3d(400.5, 200, -380.5);
     private static final BlockPos LADDER = new BlockPos(0, 1, -3);
     private static final BlockPos PLATE = new BlockPos(-3, 1, 0);
     private static final BlockPos HOPPER = new BlockPos(3, 1, 0);
@@ -301,7 +303,8 @@ public final class DeckTest implements AutoTest.Step {
                 });
                 return next();
             case 15:
-                if (answer == null || ticks < 6) return null;
+                if (answer == null) return answerBefore(6);
+                if (ticks < 6) return null;
                 if (ticks == 6) ask((world, server) -> {
                     int left = count(world);
                     say(left < before - 5 && left > 5, "the explosion broke " + (before - left) + " of " + before + " blocks");
@@ -313,6 +316,33 @@ public final class DeckTest implements AutoTest.Step {
                 if (ticks < 20) return null;
                 int seen = count(mc.world);
                 say(seen == itemId, "the player sees " + seen + " blocks left of " + itemId);
+                ask((world, server) -> {
+                    Vec3d to = ShipApi.toWorld(world, new Vec3d(deck).add(0.5, 1.1, 0.5));
+                    server.connection.setPlayerLocation(to.x, to.y, to.z, 0, 20);
+                    return "";
+                });
+                return next();
+            case 16:
+                if (answer == null) return answerBefore(20, 26);
+                if (ticks < 20) return null;
+                if (ticks == 20) ask((world, server) -> {
+                    ServerShip turning = (ServerShip) ShipApi.shipAt(world, deck);
+                    CoreManager.ships().getShips().teleportShip(turning, CoreManager.core().newShipTeleportData(new Vector3d(turning.getTransform().getPositionInWorld()),
+                        turning.getTransform().getShipToWorldRotation(), new Vector3d(), new Vector3d(0, 1.5, 0), null, null, null));
+                    return "";
+                });
+                if (ticks < 26) return null;
+                if (ticks == 26) {
+                    say(ShipRider.shipOf(player) != null, "the player rides the turning ship, which turns at " + ship.getAngularVelocity());
+                    ask((world, server) -> {
+                        server.capabilities.isFlying = true;
+                        server.sendPlayerAbilities();
+                        server.connection.setPlayerLocation(FAR.x, FAR.y, FAR.z, 0, 20);
+                        return "";
+                    });
+                }
+                if (ticks < 66) return null;
+                say(player.getPositionVector().distanceTo(FAR) < 1, "who teleports away from a turning ship stays there, at " + player.getPositionVector());
                 if (failures.length() > 0) return fail();
                 VS2Port.LOGGER.info("[deck test] PASSED");
                 MinecraftForge.EVENT_BUS.unregister(this);
@@ -320,6 +350,12 @@ public final class DeckTest implements AutoTest.Step {
             default:
                 throw new IllegalStateException();
         }
+    }
+
+    /** A busy server can take long to answer. Holds the clock, so that what happens at these ticks isn't skipped. */
+    private Boolean answerBefore(int... moments) {
+        for (int moment : moments) if (ticks == moment) ticks--;
+        return null;
     }
 
     private void say(boolean good, String what) {

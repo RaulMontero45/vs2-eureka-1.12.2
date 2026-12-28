@@ -33,6 +33,8 @@ public final class AutoTest {
     private static final int MAX_SECONDS = 450;
     /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
     private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
+    /** And with -Dvs2port.autotest.until=5 as well, all from there to the sixth. */
+    private static final int UNTIL = Integer.getInteger("vs2port.autotest.until", ONLY);
     /** For testing with two games: this one opens its world on that port, or joins the one that did. */
     public static final int HOST = Integer.getInteger("vs2port.autotest.host", 0);
     public static final int JOIN = Integer.getInteger("vs2port.autotest.join", 0);
@@ -100,7 +102,7 @@ public final class AutoTest {
             mc.launchIntegratedServer(WORLD, WORLD, visit == 1 ? settings.enableCommands() : null);
         } else if (inWorld && test == null && view == null && play == null && extra == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
             if (ONLY >= 0 || HOST > 0) {
-                more = List.of(MORE.get(Math.max(0, ONLY))).iterator();
+                more = MORE.subList(Math.max(0, ONLY), Math.max(0, UNTIL) + 1).iterator();
                 nextExtra();
                 return;
             }

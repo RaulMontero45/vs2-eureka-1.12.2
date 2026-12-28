@@ -10,6 +10,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;
+import org.joml.primitives.AABBdc;
 import org.valkyrienskies.core.api.ships.QueryableShipData;
 import org.valkyrienskies.core.api.ships.Ship;
 
@@ -18,6 +19,9 @@ public final class ShipDragger {
 
     /** An entity in the air stays with its ship this long, so that jumping on a moving ship works. From VS2. */
     private static final int MAX_TICKS_IN_AIR = 25;
+
+    /** An entity further than this from its ship was teleported away. VS2 doesn't check that, and a turning ship swings it around from there. */
+    private static final double MAX_DISTANCE = 16;
 
     private ShipDragger() { }
 
@@ -105,6 +109,11 @@ public final class ShipDragger {
         // The server gets a player's position from the player's own game, which carries them
         boolean itself = !entity.isRiding() && !(entity instanceof EntityPlayerMP);
         Vector3d carried = rider.vs2port$getCarried();
+        if (ship != null && isFar(entity, ship)) {
+            rider.vs2port$setShip(null);
+            carried.zero();
+            return;
+        }
         if (ship == null || ticks > MAX_TICKS_IN_AIR) {
             rider.vs2port$setShip(null);
             if (itself) {
@@ -124,6 +133,14 @@ public final class ShipDragger {
         carried.set(move);
         entity.setPosition(entity.posX + move.x, entity.posY + move.y, entity.posZ + move.z);
         turn(entity, ship);
+    }
+
+    private static boolean isFar(Entity entity, Ship ship) {
+        AABBdc box = ship.getWorldAABB();
+        double x = Math.max(box.minX() - entity.posX, entity.posX - box.maxX());
+        double y = Math.max(box.minY() - entity.posY, entity.posY - box.maxY());
+        double z = Math.max(box.minZ() - entity.posZ, entity.posZ - box.maxZ());
+        return Math.max(x, Math.max(y, z)) > MAX_DISTANCE;
     }
 
     /** Turns the entity as far as the ship turned in the last tick. */

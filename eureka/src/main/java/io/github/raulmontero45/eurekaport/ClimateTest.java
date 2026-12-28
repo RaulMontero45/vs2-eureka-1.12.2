@@ -85,6 +85,7 @@ public final class ClimateTest implements AutoTest.Step {
                     if (pos.getX() >= deck.getX() + 2) covered++; else snow++;
                 }
                 if (snow < 4 && ticks < 900) return;
+                if (snow < 4) explain(world, player);
                 say(snow >= 4, snow + " blocks of snow on the ship after " + ticks + " ticks");
                 say(covered == 0, covered + " blocks of snow below the roof");
                 melt(world);
@@ -159,6 +160,23 @@ public final class ClimateTest implements AutoTest.Step {
         player.sendPlayerAbilities();
         player.connection.setPlayerLocation(AT.getX() + 0.5, AT.getY() + 20, AT.getZ() + 0.5, 0, 20);
         world.setWorldTime(6000);
+    }
+
+    /** Everything that snow depends on, for when none falls. */
+    private void explain(WorldServer world, EntityPlayerMP player) {
+        List<String> ticking = new ArrayList<>();
+        world.getPlayerChunkMap().getChunkIterator().forEachRemaining(chunk -> {
+            if (Math.abs(chunk.x - (deck.getX() >> 4)) < 3 && Math.abs(chunk.z - (deck.getZ() >> 4)) < 3) ticking.add(chunk.x + " " + chunk.z);
+        });
+        VS2Port.LOGGER.info("[climate test] raining {} strength {} for {} clear {}, deck in chunk {} {}, chunks that tick: {}, player at {}, spectator {}", world.getWorldInfo().isRaining(), world.getRainStrength(1),
+            world.getWorldInfo().getRainTime(), world.getWorldInfo().getCleanWeatherTime(), deck.getX() >> 4, deck.getZ() >> 4, ticking, player.getPositionVector(), player.isSpectator());
+        for (int x = -4; x <= 0; x += 2) {
+            BlockPos top = world.getChunk(deck).getPrecipitationHeight(deck.add(x, 0, -2));
+            BlockPos there = new BlockPos(ShipApi.toWorld(world, new Vec3d(top).add(0.5, 0.5, 0.5)));
+            VS2Port.LOGGER.info("[climate test] deck {} top {} is {} in the world, whose top is {}, light {} on the ship and {} there, snow could fall {} and with light {}, block {}", deck, top, there,
+                world.getChunk(there).getPrecipitationHeight(there), world.getLightFor(net.minecraft.world.EnumSkyBlock.BLOCK, top), world.getLightFor(net.minecraft.world.EnumSkyBlock.BLOCK, there),
+                world.canSnowAt(top, false), world.canSnowAt(top, true), world.getBlockState(top));
+        }
     }
 
     private void climate(WorldServer world) {
