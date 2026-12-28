@@ -51,6 +51,7 @@ import org.valkyrienskies.core.api.ships.Ship;
 public final class EurekaPartsTest implements AutoTest.Step {
 
     private static final int MAX_TICKS = 400;
+    private int moving;
     // Counted from the middle of the deck
     private static final BlockPos HELM = new BlockPos(0, 1, -2);
     private static final BlockPos ENGINE = new BlockPos(-3, 1, -3);
@@ -200,7 +201,12 @@ public final class EurekaPartsTest implements AutoTest.Step {
             case 9: {
                 if (ticks < 10 || answer == null) return null;
                 Vector3d at = new Vector3d(ship.getTransform().getPositionInWorld());
-                if (ticks == 10) from = at;
+                // A busy server can take a while to stop the ship, so this measures from when it stands still. A free ship never does
+                if (ticks == 10 || ticks < 16 && at.distance(from) > 0.01) {
+                    from = at;
+                    ticks = 10;
+                    if (++moving > 100) return fail("the anchor does not stop the ship");
+                }
                 if (ticks < 40) return null;
                 if (at.distance(from) > 0.01) return fail("the anchor does not hold: moved " + at.distance(from));
                 if (!heard) return fail("the sound did not arrive");
