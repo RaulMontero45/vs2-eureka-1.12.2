@@ -155,11 +155,15 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
 
     // Liquid fuel from other mods' pipes burns as long as a bucket of it would
 
+    private static float ticksPerMillibucket(FluidStack fluid) {
+        ItemStack bucket = FluidUtil.getFilledBucket(new FluidStack(fluid.getFluid(), 1000));
+        return bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * EurekaConfig.engineFuelMultiplier;
+    }
+
     @Override
     public int fill(FluidStack fluid, boolean really) {
-        if (fluid == null || fluid.amount <= 0) return 0;
-        ItemStack bucket = FluidUtil.getFilledBucket(new FluidStack(fluid.getFluid(), 1000));
-        float perMillibucket = bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * EurekaConfig.engineFuelMultiplier;
+        if (fluid == null || fluid.amount <= 0 || fluid.tag != null) return 0;
+        float perMillibucket = ticksPerMillibucket(fluid);
         if (perMillibucket <= 0) return 0;
         // Room for something in any case once it is empty, even for very strong fuels
         int room = Math.max(EurekaConfig.engineMinCapacity - fuelLeft, fuelLeft <= 0 ? (int) Math.ceil(perMillibucket) : 0);
@@ -175,7 +179,11 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
 
     @Override public FluidStack drain(FluidStack fluid, boolean really) { return null; }
     @Override public FluidStack drain(int amount, boolean really) { return null; }
-    @Override public IFluidTankProperties[] getTankProperties() { return new IFluidTankProperties[] {new FluidTankProperties(null, 1000, true, false)}; }
+    @Override public IFluidTankProperties[] getTankProperties() { return new IFluidTankProperties[] {FUEL_INTAKE}; }
+
+    private static final IFluidTankProperties FUEL_INTAKE = new FluidTankProperties(null, 1000, true, false) {
+        @Override public boolean canFillFluidType(FluidStack fluid) { return fluid != null && fluid.tag == null && ticksPerMillibucket(fluid) > 0; }
+    };
 
     @Override
     public boolean hasCapability(Capability<?> capability, EnumFacing side) {

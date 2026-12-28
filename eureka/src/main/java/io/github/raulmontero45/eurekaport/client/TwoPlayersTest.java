@@ -42,6 +42,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
     private Vec3d otherPlace;
     private double ownDrift;
     private int watched;
+    private boolean steered;
     private double otherDrift;
     private int steering;
     private Vec3d from;
@@ -145,8 +146,9 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 steering = 1;
                 return null;
             case "!build":
+                // Away from where the host can stand, or there is no room for the block
                 mc.playerController.clickBlock(helm.add(2, -1, 2), EnumFacing.UP);
-                mc.playerController.processRightClickBlock(mc.player, mc.world, helm.add(1, -1, 2), EnumFacing.UP, new Vec3d(helm).add(1.5, 0, 2.5), EnumHand.MAIN_HAND);
+                mc.playerController.processRightClickBlock(mc.player, mc.world, helm.add(2, -1, 1), EnumFacing.UP, new Vec3d(helm).add(2.5, 0, 1.5), EnumHand.MAIN_HAND);
                 say("?built");
                 return null;
             case "!leave":
@@ -262,7 +264,9 @@ public final class TwoPlayersTest implements AutoTest.Step {
                     note(seen("the host, as a passenger,") + String.format(", the ship went %.1f blocks", at.distanceTo(from)));
                     if (at.distanceTo(from) < 5) failures += "\nthe guest's ship only went " + at.distanceTo(from);
                 }
-                if (ticks < 120 || answer == null) return late("the guest did not steer");
+                // Can come before this slower game is at tick 120
+                steered |= answer != null;
+                if (ticks < 120 || !steered) return late("the guest did not steer");
                 return next();
             case 10:
                 if (ticks < 60) return null;
@@ -271,8 +275,8 @@ public final class TwoPlayersTest implements AutoTest.Step {
             case 11:
                 if (ticks < 40) return null;
                 if (!mc.world.isAirBlock(helm.add(2, -1, 2))) failures += "\nthe host does not see that the guest broke a block";
-                if (mc.world.getBlockState(helm.add(1, 0, 2)).getBlock() != Blocks.STONE) failures += "\nthe host does not see the guest's new block";
-                note("blocks after the guest's work: " + mc.world.getBlockState(helm.add(2, -1, 2)) + ", " + mc.world.getBlockState(helm.add(1, 0, 2)));
+                if (mc.world.getBlockState(helm.add(2, 0, 1)).getBlock() != Blocks.STONE) failures += "\nthe host does not see the guest's new block";
+                note("blocks after the guest's work: " + mc.world.getBlockState(helm.add(2, -1, 2)) + ", " + mc.world.getBlockState(helm.add(2, 0, 1)));
                 ownPlace = onShip(other());
                 from = at;
                 order("!leave");
