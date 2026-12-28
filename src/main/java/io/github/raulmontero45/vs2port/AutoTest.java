@@ -10,7 +10,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiDisconnected;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -31,11 +33,15 @@ public final class AutoTest {
     private static final int MAX_SECONDS = 450;
     /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
     private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
+    /** For testing with two games: this one opens its world on that port, or joins the one that did. */
+    public static final int HOST = Integer.getInteger("vs2port.autotest.host", 0);
+    public static final int JOIN = Integer.getInteger("vs2port.autotest.join", 0);
     private static final String WORLD = "vs2port-autotest";
 
     /** The game gets this long to close. */
     private static final int MAX_EXIT_SECONDS = 15;
     private static volatile boolean exiting;
+    private static boolean leaving;
 
     private int visit;
     private boolean inWorld;
@@ -79,6 +85,10 @@ public final class AutoTest {
     public void onClientTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         if (event.phase != TickEvent.Phase.END) return;
+        if (JOIN > 0) {
+            join(mc);
+            return;
+        }
         // The ships are gone once the first visit's server has finished saving
         if (!inWorld && CoreManager.ships() == null && mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
             inWorld = true;
@@ -89,8 +99,8 @@ public final class AutoTest {
             WorldSettings settings = new WorldSettings(0, GameType.CREATIVE, false, false, WorldType.FLAT);
             mc.launchIntegratedServer(WORLD, WORLD, visit == 1 ? settings.enableCommands() : null);
         } else if (inWorld && test == null && view == null && play == null && extra == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
-            if (ONLY >= 0) {
-                more = List.of(MORE.get(ONLY)).iterator();
+            if (ONLY >= 0 || HOST > 0) {
+                more = List.of(MORE.get(Math.max(0, ONLY))).iterator();
                 nextExtra();
                 return;
             }
@@ -122,7 +132,7 @@ public final class AutoTest {
             }
         }
         if (result != null) {
-            if (result && visit == 1 && ONLY < 0) {
+            if (result && visit == 1 && ONLY < 0 && HOST == 0) {
                 result = null;
                 inWorld = false;
                 // Without telling the server first, or it may stop on its own while the client still waits for an answer
@@ -135,6 +145,38 @@ public final class AutoTest {
             // Like a player who quits: this waits until the world is saved. Without it, the game would save it on two threads at once
             mc.loadWorld(null);
             FMLCommonHandler.instance().exitJava(result ? 0 : 1, false);
+        }
+    }
+
+    /** Leaves the other game's world and joins it again a bit later. */
+    public static void leaveAndReturn(Minecraft mc) {
+        leaving = true;
+        mc.world.sendQuittingDisconnectingPacket();
+        mc.loadWorld(null);
+        mc.displayGuiScreen(new GuiMainMenu());
+    }
+
+    private void join(Minecraft mc) {
+        if (exiting) return;
+        if (extra != null) {
+            if (mc.world == null && leaving) {
+                // A pause, so that the ship can fly away
+                if (mc.currentScreen instanceof GuiMainMenu && ++visit % 400 == 0) mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, "127.0.0.1", JOIN));
+                return;
+            }
+            if (mc.player == null) return;
+            leaving = false;
+            result = extra.tick();
+            if (result == null) return;
+            VS2Port.LOGGER.info("[autotest] {}", result ? "PASSED" : "FAILED");
+            exiting = true;
+            FMLCommonHandler.instance().exitJava(result ? 0 : 1, false);
+        } else if (mc.player != null) {
+            extra = MORE.get(0).get();
+        } else if ((mc.currentScreen instanceof GuiMainMenu || mc.currentScreen instanceof GuiDisconnected) && ++visit % 60 == 0) {
+            // The other game may not be ready yet
+            mc.gameSettings.pauseOnLostFocus = false;
+            mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, "127.0.0.1", JOIN));
         }
     }
 

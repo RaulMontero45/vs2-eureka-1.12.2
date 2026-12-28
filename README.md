@@ -88,7 +88,9 @@ in again. VS2 calls this experimental.
 
 ### Known gaps
 
-- Not tested yet: servers, and more than one player.
+- Playing with two people works in a world that is opened for others. Dedicated servers are not tested yet.
+- The first player who joins an opened world may be sent away with "Can't serialize unregistered packet". Joining again
+  works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials. So is what it adds for other mods.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.

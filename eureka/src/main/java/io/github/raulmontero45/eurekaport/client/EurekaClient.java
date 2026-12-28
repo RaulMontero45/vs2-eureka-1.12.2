@@ -28,6 +28,11 @@ public final class EurekaClient {
     public static void register() {
         MinecraftForge.EVENT_BUS.register(new EurekaClient());
         ClientRegistry.bindTileEntitySpecialRenderer(HelmTile.class, new WheelRenderer());
+        if (AutoTest.HOST > 0 || AutoTest.JOIN > 0) {
+            // These need a second game
+            AutoTest.MORE.add(TwoPlayersTest::new);
+            return;
+        }
         AutoTest.MORE.add(() -> new ShipDriveTest(false));
         AutoTest.MORE.add(() -> new ShipDriveTest(true));
         AutoTest.MORE.add(EurekaPartsTest::new);
