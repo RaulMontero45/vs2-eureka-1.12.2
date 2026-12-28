@@ -3,10 +3,12 @@ package io.github.raulmontero45.vs2port.ship;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.material.Material;
@@ -57,6 +59,8 @@ public final class BlockPhysics {
     private static final Weight DEFAULT = new Weight(1000, 0.5, 0.3);
     private static final Map<Material, Weight> BY_MATERIAL = new IdentityHashMap<>();
     private static final Map<Block, Weight> BY_BLOCK = new IdentityHashMap<>();
+    /** Their weight is not reduced for their shape. */
+    private static final Set<Block> WHOLE_WEIGHT = new HashSet<>();
 
     static {
         material(1250, 0.6, 0.3, Material.GRASS, Material.GROUND, Material.TNT);
@@ -125,7 +129,7 @@ public final class BlockPhysics {
                     List<AABBic> boxes = boxes(state);
                     states.put(state, distinct.computeIfAbsent(List.of(boxes, weight.friction, weight.elasticity),
                         key -> solid(boxes, weight)));
-                    masses.put(state, weight.mass * filledShare(boxes));
+                    masses.put(state, WHOLE_WEIGHT.contains(block) ? weight.mass : weight.mass * filledShare(boxes));
                 }
             }
         }
@@ -134,6 +138,11 @@ public final class BlockPhysics {
         states.forEach((state, vsState) ->
             infos.put(state, new Info(core.getBlockTypes().getType(vsState), masses.get(state))));
         air = new Info(core.getBlockTypes().getAir(), 0);
+    }
+
+    public static void setWeight(Block block, double mass, double friction, double elasticity) {
+        BY_BLOCK.put(block, new Weight(mass, friction, elasticity));
+        WHOLE_WEIGHT.add(block);
     }
 
     public int size() { return infos.size(); }

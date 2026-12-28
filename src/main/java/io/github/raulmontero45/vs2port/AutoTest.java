@@ -2,6 +2,10 @@ package io.github.raulmontero45.vs2port;
 
 import io.github.raulmontero45.vs2port.client.ShipPlayTest;
 import io.github.raulmontero45.vs2port.client.ShipViewTest;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.world.GameType;
@@ -15,6 +19,12 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 /** Client only, with -Dvs2port.autotest=true: runs the {@link ShipTest} in a new flat world, reopens it, then quits. */
 public final class AutoTest {
 
+    /** Returns null while running, then whether it passed. Runs on the client. */
+    public interface Step { Boolean tick(); }
+
+    /** Addons put their own tests here. They run last, in the same world. */
+    public static final List<Supplier<Step>> MORE = new ArrayList<>();
+
     private static final int MAX_SECONDS = 180;
     private static final String WORLD = "vs2port-autotest";
 
@@ -24,6 +34,8 @@ public final class AutoTest {
     private volatile ShipViewTest view;
     private volatile ShipTest viewed;
     private ShipPlayTest play;
+    private Iterator<Supplier<Step>> more;
+    private Step extra;
     private volatile Boolean result;
 
     static void register() {
@@ -54,7 +66,7 @@ public final class AutoTest {
             if (visit == 1) mc.getSaveLoader().deleteWorldDirectory(WORLD);
             WorldSettings settings = new WorldSettings(0, GameType.CREATIVE, false, false, WorldType.FLAT);
             mc.launchIntegratedServer(WORLD, WORLD, visit == 1 ? settings.enableCommands() : null);
-        } else if (inWorld && test == null && view == null && play == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
+        } else if (inWorld && test == null && view == null && play == null && extra == null && result == null && mc.player != null && mc.getIntegratedServer() != null) {
             boolean second = visit == 2;
             test = new ShipTest(mc.getIntegratedServer(), second);
         } else if (view != null) {
@@ -68,7 +80,19 @@ public final class AutoTest {
             }
         } else if (play != null) {
             result = play.tick();
-            if (result != null) play = null;
+            if (result != null) {
+                play = null;
+                if (result) {
+                    more = MORE.iterator();
+                    nextExtra();
+                }
+            }
+        } else if (extra != null) {
+            result = extra.tick();
+            if (result != null) {
+                extra = null;
+                if (result) nextExtra();
+            }
         }
         if (result != null) {
             if (result && visit == 1) {
@@ -82,6 +106,12 @@ public final class AutoTest {
             VS2Port.LOGGER.info("[autotest] {}", result ? "PASSED" : "FAILED");
             FMLCommonHandler.instance().exitJava(result ? 0 : 1, false);
         }
+    }
+
+    private void nextExtra() {
+        if (!more.hasNext()) return;
+        extra = more.next().get();
+        result = null;
     }
 
     @SubscribeEvent

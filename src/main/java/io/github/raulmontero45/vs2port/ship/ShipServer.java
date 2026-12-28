@@ -1,6 +1,8 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import io.github.raulmontero45.vs2port.VS2Port;
+import io.github.raulmontero45.vs2port.api.ShipApi;
+import io.github.raulmontero45.vs2port.api.ShipDriver;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,6 +41,7 @@ public final class ShipServer {
     private final MinecraftServer server;
     private final VsiPipeline pipeline;
     private final VsiServerShipWorld ships;
+    private final Map<Long, ShipDriver> drivers = new ConcurrentHashMap<>();
     private final Map<String, WorldTerrain> worlds = new HashMap<>();
     private final Set<String> dimensions = new HashSet<>();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
@@ -55,6 +58,9 @@ public final class ShipServer {
     }
 
     public static String dimensionId(World world) { return "minecraft:dimension:" + world.provider.getDimension(); }
+
+    /** Who steers, by ship. */
+    public Map<Long, ShipDriver> getDrivers() { return drivers; }
 
     public VsiServerShipWorld getShips() { return ships; }
 
@@ -97,6 +103,7 @@ public final class ShipServer {
         // The core must hear about every ship block, because it adds up the ship's weight from these changes.
         // Ground chunks it doesn't know yet will be sent whole later.
         if (!core.isChunkInShipyard(chunkX, chunkZ) && (terrain == null || !terrain.knows(chunkX, chunkZ))) return;
+        ShipApi.blockChanged(world, pos, before, after);
         BlockPhysics.Info old = blocks.get(before);
         BlockPhysics.Info now = blocks.get(after);
         if (old.type == now.type && old.mass == now.mass) return;

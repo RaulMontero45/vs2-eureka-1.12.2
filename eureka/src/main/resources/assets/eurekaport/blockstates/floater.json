@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "power=0": {
+      "model": "eurekaport:floater"
+    },
+    "power=1": {
+      "model": "eurekaport:floater"
+    },
+    "power=2": {
+      "model": "eurekaport:floater"
+    },
+    "power=3": {
+      "model": "eurekaport:floater"
+    },
+    "power=4": {
+      "model": "eurekaport:floater"
+    },
+    "power=5": {
+      "model": "eurekaport:floater"
+    },
+    "power=6": {
+      "model": "eurekaport:floater"
+    },
+    "power=7": {
+      "model": "eurekaport:floater"
+    },
+    "power=8": {
+      "model": "eurekaport:floater"
+    },
+    "power=9": {
+      "model": "eurekaport:floater"
+    },
+    "power=10": {
+      "model": "eurekaport:floater"
+    },
+    "power=11": {
+      "model": "eurekaport:floater"
+    },
+    "power=12": {
+      "model": "eurekaport:floater"
+    },
+    "power=13": {
+      "model": "eurekaport:floater"
+    },
+    "power=14": {
+      "model": "eurekaport:floater"
+    },
+    "power=15": {
+      "model": "eurekaport:floater"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+// The Eureka port: its own mod, in its own jar, which needs the VS2 port
+plugins {
+    id 'java'
+    id 'com.cleanroommc.cleanroomgradle'
+    id 'com.cleanroommc.conventions'
+}
+
+group = root_package
+
+base { archivesName = mod_id }
+
+conventions { author = mod_authors }
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.valkyrienskies.org' } }
+        filter { includeGroupAndSubgroups 'org.valkyrienskies' }
+    }
+    maven { url = 'https://jitpack.io'; content { includeGroup 'com.github.Rubydesic' } }
+    mavenCentral()
+}
+
+dependencies {
+    implementation cleanroom.userdev(cleanroom_version)
+    // Neither goes into this jar
+    compileOnly rootProject.sourceSets.main.output
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    ['api', 'internal', 'util'].each {
+        compileOnly("org.valkyrienskies.core:$it:$vs_core_version") {
+            exclude group: 'io.netty'
+            exclude group: 'it.unimi.dsi'
+            exclude group: 'org.apache.logging.log4j'
+            exclude group: 'com.google.guava'
+            exclude group: 'org.apache.commons', module: 'commons-lang3'
+        }
+    }
+}
+
+tokenEnvoy {
+    set 'MOD_VERSION', project.version
+    set 'MOD_AUTHORS', mod_authors.tokenize(',')*.trim().join('", "')
+    // Not from tokens.properties, which would use the VS2 port's values
+    set 'MOD_ID', mod_id
+    set 'MOD_NAME', mod_name
+    set 'MOD_DESCRIPTION', mod_description
+    set 'MOD_CREDITS', mod_credits
+    set 'MOD_URL', mod_url
+    set 'MOD_UPDATE_JSON', ''
+    set 'MOD_LOGO_PATH', ''
+}
+
+jar { from(files('LICENSE', 'LICENSE-EUREKA', 'THIRD_PARTY.md')) { into 'META-INF' } }
+
+tasks.withType(Checkstyle).configureEach { enabled = enable_checkstyle.toBoolean() }
+
+tasks.matching { it.name in ['clearSkiesCheck', 'formatJavaCheck'] }.configureEach { enabled = enable_formatting.toBoolean() }

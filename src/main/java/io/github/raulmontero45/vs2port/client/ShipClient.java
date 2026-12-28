@@ -49,6 +49,7 @@ public final class ShipClient {
         NetHandlerPlayClient connection = mc.getConnection();
         VsiClientShipWorld current = ships;
         if (current == null || connection == null || mc.world == null || mc.isGamePaused()) return;
+        ShipControls.tick(mc);
         SocketAddress server = connection.getNetworkManager().getRemoteAddress();
         current.tickNetworking(server);
         current.postTick();

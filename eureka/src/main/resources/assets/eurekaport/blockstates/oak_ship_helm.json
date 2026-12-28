@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "eurekaport:oak_ship_helm"
+    },
+    "facing=east": {
+      "model": "eurekaport:oak_ship_helm",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "eurekaport:oak_ship_helm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "eurekaport:oak_ship_helm",
+      "y": 270
+    }
+  }
+}

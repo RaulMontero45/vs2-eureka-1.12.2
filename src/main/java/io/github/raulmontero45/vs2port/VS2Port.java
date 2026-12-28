@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.ship.ShipSeat;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.registry.EntityRegistry;
 import kotlin.KotlinVersion;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
@@ -13,7 +16,7 @@ import org.apache.logging.log4j.Logger;
 public class VS2Port {
 
     public static final Logger LOGGER = LogManager.getLogger("VS2 Port");
-    private static final String INSTALL_URL = "https://github.com/RaulMontero45/vs2-1.12.2#installing";
+    private static final String INSTALL_URL = "https://github.com/RaulMontero45/vs2-eureka-1.12.2#installing";
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
@@ -25,6 +28,7 @@ public class VS2Port {
         if (!isCorePresent()) {
             fail(client, "Valkyrien Skies' vs-core is missing", "Put the four vs-core jars in your mods folder. Get them here:");
         }
+        EntityRegistry.registerModEntity(new ResourceLocation("vs2port", "ship_seat"), ShipSeat.class, "vs2port.ship_seat", 0, this, 80, 20, false);
         CoreManager.start(client, event.getModConfigurationDirectory().toPath().resolve("vs2port"));
     }
 

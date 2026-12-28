@@ -1,0 +1,6 @@
+tile.eurekaport.oak_ship_helm.name=Oak Ship Helm
+tile.eurekaport.balloon.name=Balloon
+tile.eurekaport.floater.name=Floater
+eurekaport.helm.no_ship=The helm only works on a ship. Make one with /vs2 make
+eurekaport.helm.start_cruising=Cruise control enabled
+eurekaport.helm.stop_cruising=Cruise control disabled

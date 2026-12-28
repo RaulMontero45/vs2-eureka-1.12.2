@@ -1,10 +1,15 @@
-# VS2 Port for 1.12.2
+# VS2 and Eureka for 1.12.2
 
-An unofficial, work-in-progress port of [Valkyrien Skies 2](https://github.com/ValkyrienSkies/Valkyrien-Skies-2)
-to Minecraft 1.12.2, running on [Cleanroom](https://github.com/CleanroomMC/Cleanroom).
+Unofficial, work-in-progress ports of two mods by the Valkyrien Skies team to Minecraft 1.12.2, running on
+[Cleanroom](https://github.com/CleanroomMC/Cleanroom). Like the originals, they are two separate mods:
 
-**You can make ships, stand on them and use their blocks, but not steer them.** Ships fall, land and are saved with the
-world. See the milestones below for what comes next. This project is not made or endorsed by the
+| Mod | Jar | What it adds |
+|---|---|---|
+| [Valkyrien Skies 2](https://github.com/ValkyrienSkies/Valkyrien-Skies-2) | `0-vs2port-….jar` | Ships and their physics |
+| [Eureka](https://github.com/ValkyrienSkies/Eureka) | `eurekaport-….jar` | A helm to steer ships, balloons and floaters. Needs the VS2 port |
+
+**You can make ships, stand on them, use their blocks, and steer them with Eureka.** They sail, or fly with balloons, and
+are saved with the world. See the milestones below for what comes next. This project is not made or endorsed by the
 Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Milestones
@@ -13,14 +18,17 @@ Valkyrien Skies team, so please don't report its bugs to them.
 2. ~~A block becomes a ship that falls and lands~~ (done)
 3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done, but not tested with several players yet)
 4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
-5. Addons get an API (saving and loading ships already works)
+5. ~~Players can steer ships~~ (done, without engines yet)
+6. A command turns ships back into blocks
+7. Addons get an API (a first version exists, and Eureka uses it) (saving and loading ships already works)
 
 ## Installing
 
 This is for testing only, so use a new world. Install
 [Cleanroom](https://github.com/CleanroomMC/Cleanroom) (tested with 0.7.21-alpha) and put these in your `mods` folder:
 
-1. This mod, from the [Releases page](https://github.com/RaulMontero45/vs2-1.12.2/releases). **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
+1. This mod, from the [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases). **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
+   For steering, also take the Eureka port from there. Release 0.1.0-alpha does not have it yet.
 2. The four **vs-core** jars, version `1.1.0+2d6eb6ff55`, from the Valkyrien Skies team's own Maven:
    [impl](https://maven.valkyrienskies.org/org/valkyrienskies/core/impl/1.1.0%2B2d6eb6ff55/impl-1.1.0%2B2d6eb6ff55.jar),
    [internal](https://maven.valkyrienskies.org/org/valkyrienskies/core/internal/1.1.0%2B2d6eb6ff55/internal-1.1.0%2B2d6eb6ff55.jar),
@@ -37,9 +45,29 @@ With cheats on, look at a block and run `/vs2 make`. The block becomes a ship an
 holds it up. `/vs2 list` tells where they are. `/vs2 make <x y z> <x y z>` turns everything between
 two corners into one ship, up to 64 blocks on each side. **There is no command yet to turn a ship back into blocks.**
 
+### Steering with Eureka
+
+The helm, balloon and floater behave like in the original Eureka. They are in the Transportation tab, and have
+the same recipes as there. Put an **Oak Ship Helm** on what you build before you make it a ship, or place it on a ship
+later. Right-click it to sit down.
+
+| Key | What it does |
+|---|---|
+| Forward, back, left, right | Drive and turn |
+| Jump | Go up, if the ship has enough balloons |
+| V | Go down |
+| C | Cruise: keep doing what you are doing now, until you press something else |
+| Sneak | Get up. The ship stops, unless it is cruising |
+
+- Each **balloon** lifts 5000 kg, and `/vs2 list` tells how heavy your ship is. Arrows pop balloons.
+- **Floaters** make a ship float higher in water. A redstone signal weakens them.
+- A ship without engines goes up to 3 blocks per second, like in Eureka. Water slows it down, a small raft to about 2.
+- Let go of V and wait a moment before you press C, or the ship keeps sinking.
+
 ### Known gaps
 
-- Blocks placed on a turned ship face the wrong way.
+- From Eureka, engines, anchors, ballast, the helm's menu, other wood types and balloon colors are missing. The helm's
+  wheel does not turn.
 - Sounds and particles from ship blocks are missing, and so are the cracks while breaking one.
 - Mobs don't find their way on ships, and other players and mobs on a moving ship may look jittery.
 
@@ -61,7 +89,7 @@ You need a Java 25 JDK, with `JAVA_HOME` pointing at it. On Windows, clone into 
 | `gradlew runClient` | Starts the game with the mod |
 | `gradlew runClient -Pextra_jvm_args=-Dvs2port.autotest=true` | Tests real ships in a new flat world, then quits |
 | `gradlew -p core-check run` | Runs a small physics test without Minecraft |
-| `gradlew build` | Builds the jar into `build/libs` |
+| `gradlew build` | Builds both jars, into `build/libs` and `eureka/build/libs` |
 
 If the game freezes at startup right after the `LWJGL Version` log line, Windows' hardware information service (WMI) is
 not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JVM arguments.
@@ -72,6 +100,8 @@ not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JV
 
 Valkyrien Skies 2 and vs-core are by the Valkyrien Skies team. The mod jar also contains a few open source libraries,
 listed in [THIRD_PARTY.md](THIRD_PARTY.md). Block weights come from
-Valkyrien Skies 2. The code in this repository is licensed under
+Valkyrien Skies 2. The Eureka port is
+translated from [Eureka](https://github.com/ValkyrienSkies/Eureka) (Apache-2.0), see
+[eureka/THIRD_PARTY.md](eureka/THIRD_PARTY.md). The code in this repository is licensed under
 [LGPL-3.0](LICENSE), like Valkyrien Skies 2. The project started from
 [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate).

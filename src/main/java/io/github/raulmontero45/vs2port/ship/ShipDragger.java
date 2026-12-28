@@ -23,11 +23,14 @@ public final class ShipDragger {
         if (ships == null) return;
         List<Entity> riders = null;
         for (Entity entity : world.loadedEntityList) {
-            if (((ShipRider) entity).vs2port$getShip() == null) continue;
+            if (((ShipRider) entity).vs2port$getShip() == null && !(entity instanceof ShipSeat)) continue;
             if (riders == null) riders = new ArrayList<>();
             riders.add(entity);
         }
-        if (riders != null) for (Entity entity : riders) carry(entity, (ShipRider) entity, ships);
+        if (riders != null) for (Entity entity : riders) {
+            if (entity instanceof ShipSeat) ((ShipSeat) entity).follow();
+            else carry(entity, (ShipRider) entity, ships);
+        }
     }
 
     private static void carry(Entity entity, ShipRider rider, QueryableShipData<? extends Ship> ships) {
@@ -52,13 +55,19 @@ public final class ShipDragger {
         Matrix4dc now = ship.getShipToWorld();
         Vector3d from = new Vector3d(entity.prevPosX, entity.prevPosY, entity.prevPosZ);
         Vector3d move = now.transformPosition(before.transformPosition(from, new Vector3d())).sub(from);
-        double yaw = Math.toRadians(entity.rotationYaw);
-        Vector3d look = now.transformDirection(before.transformDirection(new Vector3d(-Math.sin(yaw), 0, Math.cos(yaw))));
-        if (!move.isFinite() || !look.isFinite()) return;
+        if (!move.isFinite()) return;
         carried.set(move);
         entity.setPosition(entity.posX + move.x, entity.posY + move.y, entity.posZ + move.z);
+        turn(entity, ship);
+    }
+
+    /** Turns the entity as far as the ship turned in the last tick. */
+    public static void turn(Entity entity, Ship ship) {
+        double yaw = Math.toRadians(entity.rotationYaw);
+        Vector3d look = ship.getShipToWorld().transformDirection(ship.getPrevTickTransform().getWorldToShip()
+            .transformDirection(new Vector3d(-Math.sin(yaw), 0, Math.cos(yaw))));
         // On its side, a ship has no useful direction to turn the entity to
-        if (look.x * look.x + look.z * look.z < 0.01) return;
+        if (!look.isFinite() || look.x * look.x + look.z * look.z < 0.01) return;
         double turn = Math.toDegrees(Math.atan2(-look.x, look.z) - yaw) % 360;
         if (turn > 180) turn -= 360;
         if (turn < -180) turn += 360;

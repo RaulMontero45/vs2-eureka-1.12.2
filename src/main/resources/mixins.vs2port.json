@@ -7,7 +7,9 @@
   "mixins": [
     "ChunkMixin",
     "ChunkProviderServerMixin",
+    "EntityLivingBaseMixin",
     "EntityMixin",
+    "ItemStackMixin",
     "NetHandlerPlayServerMixin",
     "PlayerChunkMapInvoker",
     "WorldMixin"

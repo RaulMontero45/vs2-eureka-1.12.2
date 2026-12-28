@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.client.ShipControls;
 import io.github.raulmontero45.vs2port.client.ShipBlockListener;
 import io.github.raulmontero45.vs2port.client.ShipClient;
 import io.github.raulmontero45.vs2port.client.ShipRenderer;
@@ -23,6 +24,7 @@ public final class ClientEvents implements GameHooks.Client {
 
     static void register(VsiCore core) {
         ShipClient.init((VsiCoreClient) core);
+        ShipControls.register();
         MinecraftForge.EVENT_BUS.register(new ClientEvents());
         if (Boolean.getBoolean("vs2port.autotest")) AutoTest.register();
     }

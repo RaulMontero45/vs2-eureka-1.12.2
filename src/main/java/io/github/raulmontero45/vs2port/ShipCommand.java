@@ -49,7 +49,7 @@ public class ShipCommand extends CommandBase {
                 throw new CommandException(e.getMessage());
             }
             if (ship == null) throw new CommandException("There are no blocks there");
-            say(sender, "Made " + describe(ship) + ". Ships are still invisible, use /vs2 list to follow it");
+            say(sender, "Made " + describe(ship));
         } else {
             throw new WrongUsageException(getUsage(sender));
         }

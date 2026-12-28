@@ -23,6 +23,9 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipCollision` | Stops entities at ship blocks |
 | `ship.ShipDragger` | Carries entities along with their ship |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
+| `api.ShipApi`, `api.ShipDriver` | What addons may use |
+| `ship.ShipSeat` | The invisible thing a player who steers sits on |
+| `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |
 | `client.ShipRenderer` | Draws the ships |
 | `client.ShipBlockListener` | Tells the renderer which blocks changed |
@@ -30,6 +33,16 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand` | `/vs2` |
 | `ShipTest`, `client.ShipViewTest`, `client.ShipPlayTest`, `AutoTest` | The in-game test |
+
+The Eureka port is its own mod in `eureka/`, with its own jar:
+
+| Class | Job |
+|---|---|
+| `EurekaPort` | Mod entry point. Registers the blocks and their weights |
+| `EurekaControl` | The forces that steer one ship |
+| `Helms` | Counts helms, balloons and floaters on every ship, and saves that in `data/eurekaport_helms.dat` |
+| `HelmBlock`, `BalloonBlock`, `FloaterBlock` | The blocks |
+| `client.ShipDriveTest` | Steers ships in the in-game test |
 
 `core-check` is a separate project that drops a one-block ship without Minecraft. If something breaks, run it first:
 if it passes, the problem is on the Minecraft side.
@@ -108,6 +121,21 @@ opening, breaking and placing work like on any other block. The rest is about di
 - `NetHandlerPlayServerMixin` does the same for digging, and skips the server's movement checks near ships.
 - `EntityRendererMixin` turns the point the player aims at into a point on the block itself.
 
+Blocks turn towards the player who places them, so `ItemStackMixin` puts the player into the shipyard for that moment.
+
+## Steering
+
+This is split like in the originals. The VS2 port has the seat and passes on which keys are pressed. What those keys do is
+up to an addon, which asks `ShipApi.driverOf`. In the Eureka port that is `EurekaControl`, a translation of Eureka's
+`EurekaShipControl` and `Stabilize` with the default values of its settings. Please keep it that way: when something feels
+wrong, compare it with Eureka first.
+
+- The core calls `ShipApi.onPhysicsTick` listeners on the physics thread 60 times a second. That thread may only push
+  `PhysShip`s, and must not touch the world, so everything it needs is in `volatile` fields.
+- VS2 keeps the seat in the shipyard. Here it is where the ship appears, because Minecraft 1.12 only shows players the
+  entities near them. The seat moves right after the ships did, on both sides.
+- The Eureka port should only use `ShipApi` (its test is an exception). If it needs more, other addons will too, so add it there.
+
 ## Block weights
 
 The numbers come from VS2's `vs_mass` data. Block names changed after 1.12, so here they are chosen by material, with
@@ -120,10 +148,11 @@ Start the client with `-Dvs2port.autotest=true`. It opens a flat world, drops a 
 chest, digs the ground away, closes and reopens the world, then checks
 that the client sees both ships in the right place with a changed block. It saves a picture as
 `screenshots/vs2-ships.png`. Then it plays on the raft: it stands, rides, sneaks, opens the chest, breaks a block and
-places one. It quits with exit code 0 if everything was right.
+places one. With the Eureka port installed, it also takes the helm of a
+ship with balloons and of a raft on water, and steers both with the real keys. It quits with exit code 0 if everything was right.
 
 ## Making a release
 
-The version comes from the git tag. Tag the commit (such as `0.1.0-alpha`), run `gradlew build`, test the jar in a normal
-player install, then push the tag and attach that same jar to a GitHub release. Attach only the jar without `-mcp`,
+The version comes from the git tag. Tag the commit (such as `0.1.0-alpha`), run `gradlew build`, test both jars in a normal
+player install, then push the tag and attach those same jars, one per mod, to a GitHub release. Attach only the jars without `-mcp`,
 `-sources` or `-javadoc` in its name, and never the vs-core jars.
