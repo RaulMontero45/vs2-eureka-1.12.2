@@ -16,7 +16,6 @@ import net.minecraft.world.World;
 /** Finds what belongs to a ship: everything that touches the helm, except for the ground. From Eureka's ShipAssembler (Apache-2.0). */
 final class ShipBlocks {
 
-    static final int MAX_SHIP_BLOCKS = 32768;
 
     /** Eureka's assemble_blacklist, as far as this game version has the blocks. */
     private static final Set<Block> GROUND = Set.of(Blocks.NETHERRACK, Blocks.YELLOW_FLOWER, Blocks.RED_FLOWER, Blocks.DOUBLE_PLANT, Blocks.TALLGRASS,
@@ -29,7 +28,7 @@ final class ShipBlocks {
 
     private ShipBlocks() { }
 
-    /** Null if there are too many. Corners count as touching. */
+    /** Null if there are too many. Corners count as touching, unless the settings say otherwise. */
     static Set<BlockPos> connectedTo(World world, BlockPos helm) {
         Set<BlockPos> seen = new HashSet<>(List.of(helm));
         Set<BlockPos> found = new HashSet<>(List.of(helm));
@@ -37,9 +36,10 @@ final class ShipBlocks {
         while (!next.isEmpty()) {
             BlockPos from = next.poll();
             for (BlockPos to : BlockPos.getAllInBox(from.add(-1, -1, -1), from.add(1, 1, 1))) {
+                if (!EurekaConfig.diagonals && from.distanceSq(to) > 1) continue;
                 if (!seen.add(to) || !belongs(world.getBlockState(to))) continue;
                 found.add(to);
-                if (found.size() > MAX_SHIP_BLOCKS) return null;
+                if (EurekaConfig.maxShipBlocks > 0 && found.size() > EurekaConfig.maxShipBlocks) return null;
                 next.add(to);
             }
         }

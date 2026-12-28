@@ -1,5 +1,9 @@
 package io.github.raulmontero45.vs2port.mixin.client;
 
+import net.minecraft.network.play.server.SPacketUnloadChunk;
+import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import io.github.raulmontero45.vs2port.client.ShipClient;
 import io.github.raulmontero45.vs2port.client.SeamlessChunksManager;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.network.play.server.SPacketBlockChange;
@@ -22,6 +26,17 @@ public abstract class NetHandlerPlayClientMixin {
     @Inject(method = "handleChunkData", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
     private void vs2port$waitWithChunk(SPacketChunkData packet, CallbackInfo ci) {
         if (SeamlessChunksManager.queue(packet.getChunkX(), packet.getChunkZ(), packet)) ci.cancel();
+    }
+
+    @Inject(method = "handleChunkData", at = @At("RETURN"))
+    private void vs2port$chunkArrived(SPacketChunkData packet, CallbackInfo ci) {
+        World world = Minecraft.getMinecraft().world;
+        if (world != null && Minecraft.getMinecraft().isCallingFromMinecraftThread()) ShipClient.chunkArrived(world.getChunk(packet.getChunkX(), packet.getChunkZ()));
+    }
+
+    @Inject(method = "processChunkUnload", at = @At("RETURN"))
+    private void vs2port$chunkLeft(SPacketUnloadChunk packet, CallbackInfo ci) {
+        if (Minecraft.getMinecraft().isCallingFromMinecraftThread()) ShipClient.chunkLeft(packet.getX(), packet.getZ());
     }
 
     @Inject(method = "handleMultiBlockChange", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)

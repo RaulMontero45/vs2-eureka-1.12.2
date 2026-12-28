@@ -14,8 +14,6 @@ import net.minecraft.world.World;
 public final class BallastBlock extends Block {
 
     private static final PropertyInteger POWER = BlockRedstoneWire.POWER;
-    private static final double BALLAST_WEIGHT = 10000;
-    private static final double BALLAST_NO_WEIGHT = 1000;
     public static final BallastBlock INSTANCE = new BallastBlock();
 
     private BallastBlock() {
@@ -29,7 +27,7 @@ public final class BallastBlock extends Block {
         setDefaultState(blockState.getBaseState().withProperty(POWER, 0));
     }
 
-    static double weight(IBlockState state) { return BALLAST_WEIGHT + (BALLAST_NO_WEIGHT - BALLAST_WEIGHT) * (state.getValue(POWER) + 1) / 16; }
+    static double weight(IBlockState state) { return EurekaConfig.ballastWeight + (EurekaConfig.ballastNoWeight - EurekaConfig.ballastWeight) * (state.getValue(POWER) + 1) / 16; }
 
     @Override
     @SuppressWarnings("deprecation")

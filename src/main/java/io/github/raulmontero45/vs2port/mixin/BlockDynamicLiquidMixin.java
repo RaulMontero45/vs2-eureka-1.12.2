@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
 import net.minecraft.block.BlockDynamicLiquid;
 import net.minecraft.block.state.IBlockState;
@@ -16,6 +17,6 @@ public abstract class BlockDynamicLiquidMixin {
 
     @Inject(method = "canFlowInto", at = @At("HEAD"), cancellable = true)
     private void vs2port$stayOnShip(World world, BlockPos pos, IBlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (ShipBlocksNearby.isOutsideOwnShip(world, pos)) cir.setReturnValue(false);
+        if (VS2Config.preventFluidEscapingShip && ShipBlocksNearby.isOutsideOwnShip(world, pos)) cir.setReturnValue(false);
     }
 }

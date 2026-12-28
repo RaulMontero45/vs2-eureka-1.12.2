@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.ship.SavedOnShip;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.Ships;
@@ -46,7 +47,7 @@ public abstract class EntityLivingMixin implements SavedOnShip {
         EntityLiving self = (EntityLiving) (Object) this;
         Ship ship = vs2port$savedShip == null || Ships.of(self.world) == null ? null : Ships.of(self.world).getById(vs2port$savedShip);
         vs2port$savedShip = null;
-        if (ship == null) return;
+        if (ship == null || !VS2Config.saveMobsPositionOnShip) return;
         Vec3d at = Ships.transform(ship.getShipToWorld(), vs2port$savedPlace);
         // The game throws away mobs that it finds in the wrong chunk, so don't send them where nothing is loaded
         if (self.world.isBlockLoaded(new BlockPos(at))) self.setPosition(at.x, at.y, at.z);

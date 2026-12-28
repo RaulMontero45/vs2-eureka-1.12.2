@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -8,6 +9,7 @@ import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
 import io.github.raulmontero45.vs2port.ship.ShipCollision;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
+import io.github.raulmontero45.vs2port.ship.SealedAir;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import io.github.raulmontero45.vs2port.ship.Ships;
@@ -42,6 +44,7 @@ public abstract class EntityMixin implements ShipRider {
     @Unique private ShipSpot vs2port$reported;
     @Unique private boolean vs2port$hitWall;
     @Unique private boolean vs2port$landed;
+    @Unique private boolean vs2port$sealed;
 
     @Override public Long vs2port$getShip() { return vs2port$ship; }
     @Override public void vs2port$setShip(Long ship) { vs2port$ship = ship; }
@@ -50,6 +53,8 @@ public abstract class EntityMixin implements ShipRider {
     @Override public Vector3d vs2port$getCarried() { return vs2port$carried; }
     @Override public ShipSpot vs2port$getSpot() { return vs2port$spot; }
     @Override public void vs2port$setSpot(ShipSpot spot) { vs2port$spot = spot; }
+    @Override public boolean vs2port$isSealed() { return vs2port$sealed; }
+    @Override public void vs2port$setSealed(boolean sealed) { vs2port$sealed = sealed; }
     @Override public ShipSpot vs2port$getReported() { return vs2port$reported; }
     @Override public void vs2port$setReported(ShipSpot spot) { vs2port$reported = spot; }
 
@@ -124,14 +129,18 @@ public abstract class EntityMixin implements ShipRider {
     @Inject(method = "doBlockCollisions", at = @At("TAIL"))
     private void vs2port$touchShipBlocks(CallbackInfo ci) { ShipBlocksNearby.touchBlocks((Entity) (Object) this); }
 
+    @Inject(method = "onEntityUpdate", at = @At("HEAD"))
+    private void vs2port$findSealedAir(CallbackInfo ci) { SealedAir.update((Entity) (Object) this); }
+
     /** Whether the eyes are in water. */
-    @Inject(method = "isInsideOfMaterial", at = @At("RETURN"), cancellable = true)
-    private void vs2port$inShipWater(Material material, CallbackInfoReturnable<Boolean> cir) {
+    @WrapMethod(method = "isInsideOfMaterial")
+    private boolean vs2port$inShipWater(Material material, Operation<Boolean> original) {
         Entity self = (Entity) (Object) this;
-        if (cir.getReturnValue()) return;
+        if (!(vs2port$sealed && material == Material.WATER) && original.call(material)) return true;
         for (Vec3d at : ShipBlocksNearby.toNearbyShips(self.world, self.posX, self.posY + self.getEyeHeight(), self.posZ, 0.1)) {
-            if (self.world.getBlockState(new BlockPos(at)).getMaterial() == material) cir.setReturnValue(true);
+            if (self.world.getBlockState(new BlockPos(at)).getMaterial() == material) return true;
         }
+        return false;
     }
 
     @Inject(method = "move", at = @At("RETURN"))

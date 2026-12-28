@@ -187,6 +187,9 @@ translated from the VS2 class for the same feature:
 - `PlayerChunkMapEntryMixin`: plants grow on ships.
 - `EntityTrackerEntryMixin`, `client.ShipAim`, `ShipRenderer`: item frames, paintings and leash knots stay in the shipyard. These
   send them to players, let players aim at them, and draw them.
+- `SealedAir`, used by `EntityMixin`, `client.ActiveRenderInfoMixin` and `client.BlockLiquidMixin`: closed rooms stay dry if the
+  settings say so. The core searches for these rooms, but with its `enableWorldConnectivity` off it ignores single block
+  changes, also on ships. `ChangedSections` therefore forces it to look at the changed sections again, once per tick.
 - `WorldBorderMixin`: a world border doesn't keep anyone from using ship blocks.
 
 When you add something here, look for it in VS2's `mixin/feature` folder first.
@@ -203,11 +206,16 @@ shipyard. Rather than change every block, these are moved at the few places that
 - `PlayerListMixin`, `WorldServerMixin` and `ServerWorldEventHandlerMixin` make the server send all this to players near
   the ship.
 
+## Settings
+
+`VS2Config` has the settings of VS2 that this port has a use for. `CoreManager` copies those of the core into its static
+`VSCoreConfig.SERVER`, because the core reads them from there and not from the hooks it is given.
+
 ## Steering
 
 This is split like in the originals. The VS2 port has the seat and passes on which keys are pressed. What those keys do is
 up to an addon, which asks `ShipApi.driverOf`. In the Eureka port that is `EurekaControl`, a translation of Eureka's
-`EurekaShipControl` and `Stabilize` with the default values of its settings. Please keep it that way: when something feels
+`EurekaShipControl` and `Stabilize`. Its settings are in `EurekaConfig`, with the original names and defaults. Please keep it that way: when something feels
 wrong, compare it with Eureka first.
 
 Keys are handled on the network thread and read on the physics thread, like in VS2. 1.12.2 lets no messages through while the

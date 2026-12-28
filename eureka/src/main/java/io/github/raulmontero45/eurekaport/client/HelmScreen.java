@@ -1,5 +1,6 @@
 package io.github.raulmontero45.eurekaport.client;
 
+import io.github.raulmontero45.eurekaport.EurekaConfig;
 import io.github.raulmontero45.eurekaport.HelmMenu;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import net.minecraft.client.Minecraft;
@@ -39,7 +40,7 @@ public final class HelmScreen extends GuiContainer {
         super.updateScreen();
         boolean onShip = ship() != null;
         for (GuiButton button : buttonList) {
-            button.enabled = onShip == (button.id != HelmMenu.ASSEMBLE);
+            button.enabled = button.id == HelmMenu.ASSEMBLE ? !onShip : onShip && EurekaConfig.allowDisassembly;
             if (button.id == HelmMenu.ALIGN) button.displayString = I18n.format(menu.isAligning() ? "eurekaport.helm.aligning" : "eurekaport.helm.align");
         }
     }

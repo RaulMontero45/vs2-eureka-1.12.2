@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
@@ -33,9 +34,9 @@ import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
 public final class ShipServer {
 
     public static final LevelYRange Y_RANGE = new LevelYRange(0, 255);
-    private static final double SEA_LEVEL = 63;
+    public static final double SEA_LEVEL = 63;
     /** Where the air ends, from VS2. */
-    private static final double ATMOSPHERE_TOP = 962;
+    public static final double ATMOSPHERE_TOP = 962;
 
     private final VsiCore core;
     private final BlockPhysics blocks;
@@ -115,6 +116,7 @@ public final class ShipServer {
         BlockPhysics.Info now = blocks.get(after);
         if (old.type == now.type && old.mass == now.mass) return;
         ships.onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimensionId(world), old.type, now.type, old.mass, now.mass);
+        if (VS2Config.enableConnectivity && old.type != now.type && terrain != null && core.isChunkInShipyard(chunkX, chunkZ)) terrain.changed.add(pos);
     }
 
     /** May be called from any thread. Respawning gives a player a new entity, and then also a new wrapper. */
@@ -160,6 +162,7 @@ public final class ShipServer {
             List<VsiTerrainUpdate> updates = entry.getValue().collectUpdates();
             if (!updates.isEmpty()) ships.addTerrainUpdates(entry.getKey(), updates);
         }
+        for (WorldTerrain terrain : worlds.values()) terrain.changed.send(core, blocks, terrain.world, ships);
         // Only now, because collecting the updates has loaded the chunks
         for (VsiChunkWatchTask task : watched) {
             for (VsiPlayer player : task.getPlayersNeedWatching()) {

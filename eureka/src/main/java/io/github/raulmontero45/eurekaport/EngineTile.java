@@ -25,17 +25,9 @@ import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.wrapper.SidedInvWrapper;
 
 /**
- * Burns fuel into heat, and turns heat into power for the ship. Translated from Eureka's EngineBlockEntity (Apache-2.0), with
- * the default values of its settings, and without the parts that only other mods' engines use.
+ * Burns fuel into heat, and turns heat into power for the ship. Translated from Eureka's EngineBlockEntity (Apache-2.0), without the parts that only other mods' engines use.
  */
 public final class EngineTile extends TileEntity implements ITickable, ISidedInventory, IFluidHandler {
-
-    private static final float HEAT_GAIN = 0.03F;
-    private static final float HEAT_LOSS = 0.01F;
-    private static final float HEAT_CHANGE_EXPONENT = 0.1F;
-    private static final int MIN_CAPACITY = 2000;
-    private static final float FUEL_MULTIPLIER = 2;
-    private static final float MAX_EFFECTIVE_FUEL = 100 - HEAT_GAIN;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private int heatLevel;
@@ -54,12 +46,16 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
     @Override
     public void update() {
         if (world.isRemote) return;
+        float maxEffectiveFuel = 100 - EurekaConfig.engineHeatGain;
+        boolean powered = world.isBlockPowered(pos);
+        if (powered && EurekaConfig.engineRedstoneBehaviorPause) return;
         // A redstone signal stops the feeding
-        if (!world.isBlockPowered(pos)) {
+        if (!powered) {
             if (fuelLeft > 0) {
-                fuelLeft--;
-                if (heat <= MAX_EFFECTIVE_FUEL) heat += (100 * HEAT_CHANGE_EXPONENT - heat * HEAT_CHANGE_EXPONENT + 1) * HEAT_GAIN;
-                if (!items.get(0).isEmpty() && lastFuelValue <= MIN_CAPACITY - fuelLeft) consumeFuel();
+                boolean heating = heat <= maxEffectiveFuel;
+                if (heating || !EurekaConfig.engineFuelSaving) fuelLeft--;
+                if (heating) heat += (100 * EurekaConfig.engineHeatChangeExponent - heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatGain;
+                if (!items.get(0).isEmpty() && lastFuelValue <= EurekaConfig.engineMinCapacity - fuelLeft) consumeFuel();
             } else {
                 consumeFuel();
             }
@@ -74,24 +70,24 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
         EurekaControl control = Helms.controlAt(world, pos);
         if (control != null) {
             // Full power already a bit below full heat, so that the speed doesn't flicker
-            double share = heat < MAX_EFFECTIVE_FUEL ? heat / 100 : 1;
-            control.addPower(EurekaControl.ENGINE_POWER_LINEAR_MIN + (EurekaControl.ENGINE_POWER_LINEAR - EurekaControl.ENGINE_POWER_LINEAR_MIN) * share,
-                EurekaControl.ENGINE_POWER_ANGULAR_MIN + (EurekaControl.ENGINE_POWER_ANGULAR - EurekaControl.ENGINE_POWER_ANGULAR_MIN) * share);
+            double share = heat < maxEffectiveFuel ? heat / 100 : 1;
+            control.addPower(EurekaConfig.enginePowerLinearMin + (EurekaConfig.enginePowerLinear - EurekaConfig.enginePowerLinearMin) * share,
+                EurekaConfig.enginePowerAngularMin + (EurekaConfig.enginePowerAngular - EurekaConfig.enginePowerAngularMin) * share);
         }
-        heat = Math.max(heat - (heat * HEAT_CHANGE_EXPONENT + 1) * HEAT_LOSS, 0);
+        heat = Math.max(heat - (heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatLoss, 0);
         // The world only saves what it is told has changed
         if (world.getTotalWorldTime() % 20 == 0) markDirty();
     }
 
     private void consumeFuel() {
         ItemStack fuel = items.get(0);
-        int value = (int) (TileEntityFurnace.getItemBurnTime(fuel) * FUEL_MULTIPLIER);
+        int value = (int) (TileEntityFurnace.getItemBurnTime(fuel) * EurekaConfig.engineFuelMultiplier);
         if (value <= 0) return;
         lastFuelValue = value;
         // Wait until there is room for it
-        if (fuelLeft > 0 && value > MIN_CAPACITY - fuelLeft) return;
+        if (fuelLeft > 0 && value > EurekaConfig.engineMinCapacity - fuelLeft) return;
         fuelLeft += value;
-        fuelTotal = Math.max(value, MIN_CAPACITY);
+        fuelTotal = Math.max(value, EurekaConfig.engineMinCapacity);
         // Lava leaves its bucket
         if (fuel.getItem().hasContainerItem(fuel)) items.set(0, fuel.getItem().getContainerItem(fuel));
         else fuel.shrink(1);
@@ -163,16 +159,16 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
     public int fill(FluidStack fluid, boolean really) {
         if (fluid == null || fluid.amount <= 0) return 0;
         ItemStack bucket = FluidUtil.getFilledBucket(new FluidStack(fluid.getFluid(), 1000));
-        float perMillibucket = bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * FUEL_MULTIPLIER;
+        float perMillibucket = bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * EurekaConfig.engineFuelMultiplier;
         if (perMillibucket <= 0) return 0;
         // Room for something in any case once it is empty, even for very strong fuels
-        int room = Math.max(MIN_CAPACITY - fuelLeft, fuelLeft <= 0 ? (int) Math.ceil(perMillibucket) : 0);
+        int room = Math.max(EurekaConfig.engineMinCapacity - fuelLeft, fuelLeft <= 0 ? (int) Math.ceil(perMillibucket) : 0);
         int taken = Math.max(0, Math.min(fluid.amount, (int) (room / perMillibucket)));
         if (taken == 0 || !really) return taken;
         float ticks = taken * perMillibucket + fluidFuelRemainder;
         fluidFuelRemainder = ticks - (int) ticks;
         fuelLeft += (int) ticks;
-        fuelTotal = Math.max(fuelLeft, MIN_CAPACITY);
+        fuelTotal = Math.max(fuelLeft, EurekaConfig.engineMinCapacity);
         markDirty();
         return taken;
     }

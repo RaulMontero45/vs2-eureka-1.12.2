@@ -15,6 +15,7 @@ import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.valkyrienskies.core.impl.config.VSCoreConfig;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
 
@@ -28,6 +29,18 @@ public final class CoreManager {
     private CoreManager() { }
 
     static void start(boolean client, Path configDir) {
+        VSCoreConfig.Server settings = VSCoreConfig.SERVER;
+        settings.getSp().setEnableConnectivity(VS2Config.enableConnectivity);
+        settings.getSp().setEnableBlockEdgeConnectivity(VS2Config.enableBlockEdgeConnectivity);
+        settings.getSp().setEnableBlockCornerConnectivity(VS2Config.enableBlockCornerConnectivity);
+        settings.getDs().setEnableDrag(VS2Config.enableDrag);
+        settings.getDs().setEnableLift(VS2Config.enableLift);
+        settings.getDs().setDragCoefficient(VS2Config.dragCoefficient);
+        settings.getDs().setDragMultiplier(VS2Config.dragMultiplier);
+        settings.getDs().setLiftMultiplier(VS2Config.liftMultiplier);
+        settings.getDs().setBiasFactor(VS2Config.biasFactor);
+        settings.setShipLoadDistance(VS2Config.shipLoadDistance);
+        settings.setShipUnloadDistance(VS2Config.shipUnloadDistance);
         GameHooks hooks = new GameHooks(client ? new ClientEvents() : null, configDir);
         VsiCoreFactory factory = VsiCoreFactory.getInstance();
         core = client ? factory.newVsCoreClient(hooks) : factory.newVsCoreServer(hooks);
@@ -38,6 +51,15 @@ public final class CoreManager {
     }
 
     public static VsiCore core() { return core; }
+
+    /** The first call must not come before all blocks exist. */
+    public static synchronized BlockPhysics blocks() {
+        if (blocks == null) {
+            blocks = new BlockPhysics(core);
+            VS2Port.LOGGER.info("Told vs-core about {} block states", blocks.size());
+        }
+        return blocks;
+    }
 
     /** Null when no world is open. */
     public static ShipServer ships() { return ships; }
@@ -69,11 +91,7 @@ public final class CoreManager {
         WorldServer world = (WorldServer) event.getWorld();
         if (ships == null) {
             if (world.provider.getDimension() != 0) return;
-            if (blocks == null) {
-                blocks = new BlockPhysics(core);
-                VS2Port.LOGGER.info("Told vs-core about {} block states", blocks.size());
-            }
-            ships = new ShipServer(core, blocks, world);
+            ships = new ShipServer(core, blocks(), world);
         }
         ships.worldLoaded(world);
     }

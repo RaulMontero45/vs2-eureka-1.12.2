@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -36,7 +37,7 @@ public abstract class EntityPlayerMPMixin {
         QueryableShipData<? extends Ship> ships = Ships.of(self.world);
         Ship ship = ships == null || !tag.hasKey("LastShipId") ? null : ships.getById(tag.getLong("LastShipId"));
         // The ship may not exist anymore
-        if (ship == null) return;
+        if (ship == null || !VS2Config.teleportReconnectedPlayers) return;
         Vec3d at = Ships.transform(ship.getShipToWorld(), new Vec3d(tag.getDouble("RelativeShipX"), tag.getDouble("RelativeShipY"), tag.getDouble("RelativeShipZ")));
         self.setPosition(at.x, at.y, at.z);
     }

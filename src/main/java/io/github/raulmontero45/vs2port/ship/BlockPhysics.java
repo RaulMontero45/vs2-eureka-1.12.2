@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -57,7 +58,7 @@ public final class BlockPhysics {
     private static final int MAX_BOXES = 20;
     private static final EmptyWorld EMPTY_WORLD = new EmptyWorld();
     private static final AABBi FULL = new AABBi(0, 0, 0, 15, 15, 15);
-    private static final Weight DEFAULT = new Weight(1000, 0.5, 0.3);
+    private static final Weight DEFAULT = new Weight(VS2Config.defaultBlockMass, VS2Config.defaultBlockFriction, VS2Config.defaultBlockElasticity);
     private static final Map<Material, Weight> BY_MATERIAL = new IdentityHashMap<>();
     private static final Map<Block, Weight> BY_BLOCK = new IdentityHashMap<>();
     /** Their weight is not reduced for their shape. */

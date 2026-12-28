@@ -219,12 +219,14 @@ public final class AssembleTest implements AutoTest.Step {
     }
 
     private String build(WorldServer world, EntityPlayerMP player, Build what) {
-        // High up, so that this works in any world
+        // High up, so that this works in any world. With -Dvs2port.assembleground=true on the ground instead, like most players do
         BlockPos corner = new BlockPos(500 + build * 64, 120, 100);
+        boolean ground = Boolean.getBoolean("vs2port.assembleground");
+        if (ground) corner = new BlockPos(corner.getX(), world.getChunk(corner).getHeight(corner) - 1, corner.getZ());
         boolean water = what != Build.RAFT_ON_LAND && what != Build.FLYING_RAFT && what != Build.BIG_RAFT;
         int size = what == Build.BIG_RAFT ? 24 : 10;
-        for (BlockPos pos : BlockPos.getAllInBox(corner.add(-size, -5, -size), corner.add(size, 0, size))) {
-            boolean edge = pos.getY() == 115 || Math.abs(pos.getX() - corner.getX()) == size || Math.abs(pos.getZ() - corner.getZ()) == size;
+        if (water || !ground) for (BlockPos pos : BlockPos.getAllInBox(corner.add(-size, -5, -size), corner.add(size, 0, size))) {
+            boolean edge = pos.getY() == corner.getY() - 5 || Math.abs(pos.getX() - corner.getX()) == size || Math.abs(pos.getZ() - corner.getZ()) == size;
             world.setBlockState(pos, edge || !water ? Blocks.STONE.getDefaultState() : Blocks.WATER.getDefaultState(), 2);
         }
         BlockPos stand;
@@ -269,7 +271,7 @@ public final class AssembleTest implements AutoTest.Step {
     private static int wrongLight(WorldServer world, BlockPos middle) {
         int wrong = 0;
         for (BlockPos pos : BlockPos.getAllInBox(middle.add(-23, -5, -23), middle.add(23, 4, 23))) {
-            if (world.getChunk(pos).getBlockStorageArray()[pos.getY() >> 4] == null) continue;
+            if (pos.getY() < 1 || world.getChunk(pos).getBlockStorageArray()[pos.getY() >> 4] == null) continue;
             int best = 0;
             for (EnumFacing side : EnumFacing.VALUES) best = Math.max(best, world.getLightFor(EnumSkyBlock.SKY, pos.offset(side)));
             int opacity = Math.max(1, world.getBlockState(pos).getLightOpacity(world, pos));

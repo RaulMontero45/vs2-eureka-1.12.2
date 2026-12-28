@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipRider;
 import com.google.common.base.Predicate;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -80,7 +81,9 @@ public abstract class WorldMixin {
 
     @WrapMethod(method = "handleMaterialAcceleration")
     private boolean vs2port$swimOnShips(AxisAlignedBB box, Material material, Entity entity, Operation<Boolean> original) {
-        return original.call(box, material, entity) || ShipBlocksNearby.anyShip((World) (Object) this, box, onShip -> original.call(onShip, material, entity));
+        // Closed rooms keep out the water around the ship, but not water on the ship itself
+        boolean dry = material == Material.WATER && entity != null && ((ShipRider) entity).vs2port$isSealed();
+        return !dry && original.call(box, material, entity) || ShipBlocksNearby.anyShip((World) (Object) this, box, onShip -> original.call(onShip, material, entity));
     }
 
     @WrapMethod(method = "isMaterialInBB")

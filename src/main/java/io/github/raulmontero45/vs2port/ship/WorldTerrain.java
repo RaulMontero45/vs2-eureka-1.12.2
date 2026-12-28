@@ -18,13 +18,15 @@ import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
 
 /** Keeps the core's copy of one world's blocks in step with the chunks the game has loaded. */
-final class WorldTerrain {
+public final class WorldTerrain {
 
-    private static final int SECTIONS = 16;
+    public static final int SECTIONS = 16;
     /** Ground chunks sent per tick. Many load at once when a world opens, and that must not freeze the game. */
     private static final int GROUND_CHUNKS_PER_TICK = 48;
 
     final WorldServer world;
+    /** Only used when the settings ask for closed rooms. */
+    final ChangedSections changed = new ChangedSections();
     private final VsiCore core;
     private final BlockPhysics blocks;
     private final Set<Long> known = new HashSet<>();
@@ -103,26 +105,25 @@ final class WorldTerrain {
             Chunk chunk = loaded.get(key);
             if (chunk == null) continue;
             known.add(key);
-            addChunk(chunk, updates);
+            addChunk(core, blocks, chunk, updates);
         }
         return updates;
     }
 
-    private void addChunk(Chunk chunk, List<VsiTerrainUpdate> updates) {
-        ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
-        for (int section = 0; section < SECTIONS; section++) {
-            ExtendedBlockStorage storage = sections[section];
-            if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) {
-                updates.add(core.newEmptyVoxelShapeUpdate(chunk.x, section, chunk.z, true));
-                continue;
-            }
-            VsiTerrainUpdate.Builder builder = core.newDenseTerrainUpdateBuilder(chunk.x, section, chunk.z);
-            for (int x = 0; x < 16; x++)
-                for (int y = 0; y < 16; y++)
-                    for (int z = 0; z < 16; z++)
-                        builder.addBlock(x, y, z, blocks.get(storage.get(x, y, z)).type);
-            updates.add(builder.build());
-        }
+    /** All blocks of this chunk. */
+    public static void addChunk(VsiCore core, BlockPhysics blocks, Chunk chunk, List<VsiTerrainUpdate> updates) {
+        for (int section = 0; section < SECTIONS; section++) updates.add(section(core, blocks, chunk, section));
+    }
+
+    static VsiTerrainUpdate section(VsiCore core, BlockPhysics blocks, Chunk chunk, int section) {
+        ExtendedBlockStorage storage = chunk.getBlockStorageArray()[section];
+        if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) return core.newEmptyVoxelShapeUpdate(chunk.x, section, chunk.z, true);
+        VsiTerrainUpdate.Builder builder = core.newDenseTerrainUpdateBuilder(chunk.x, section, chunk.z);
+        for (int x = 0; x < 16; x++)
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                    builder.addBlock(x, y, z, blocks.get(storage.get(x, y, z)).type);
+        return builder.build();
     }
 
     private static int x(long key) { return (int) key; }

@@ -28,7 +28,10 @@ public final class HelmMenu extends Container {
         switch (button) {
             case ASSEMBLE -> helm.assemble(player);
             case ALIGN -> helm.align();
-            case DISASSEMBLE -> helm.disassemble(player);
+            case DISASSEMBLE -> {
+                if (!EurekaConfig.allowDisassembly) return false;
+                helm.disassemble(player);
+            }
             default -> {
                 return false;
             }

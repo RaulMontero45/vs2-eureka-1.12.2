@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipCollision;
@@ -24,7 +25,7 @@ public abstract class NetHandlerPlayServerMixin {
     @WrapOperation(method = "processPlayer", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/entity/player/EntityPlayerMP;isInvulnerableDimensionChange()Z"))
     private boolean vs2port$trustNearShips(EntityPlayerMP player, Operation<Boolean> original) {
-        return original.call(player) || ShipCollision.isNear(player);
+        return original.call(player) || !VS2Config.enableMovementChecks && ShipCollision.isNear(player);
     }
 
     /** Or players on ships would be kicked for flying. */

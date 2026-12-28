@@ -115,7 +115,7 @@ public final class Helms extends WorldSavedData {
         Vector3dc center = ship.getTransform().getPositionInWorld();
         double x = Math.max(Math.abs(center.x() - box.minX()), Math.abs(box.maxX() - center.x()));
         double z = Math.max(Math.abs(center.z() - box.minZ()), Math.abs(box.maxZ() - center.z()));
-        control.largestDistance = Math.max(0.5, Math.min(EurekaControl.MAX_SIZE_FOR_TURN_SPEED_PENALTY, Math.sqrt(x * x + z * z)));
+        control.largestDistance = Math.max(0.5, Math.min(EurekaConfig.maxSizeForTurnSpeedPenalty, Math.sqrt(x * x + z * z)));
     }
 
     /** Physics thread, 60 times a second. */

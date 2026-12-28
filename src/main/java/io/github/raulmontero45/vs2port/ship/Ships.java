@@ -13,6 +13,7 @@ import org.joml.primitives.AABBd;
 import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.core.api.ships.QueryableShipData;
 import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.world.ShipWorld;
 
 /** Finds ships and converts places, on both the server and the client. */
 public final class Ships {
@@ -24,6 +25,13 @@ public final class Ships {
         if (world.isRemote) return ShipClient.ships().getAllShips();
         ShipServer server = CoreManager.ships();
         return server == null ? null : server.getShips().getAllShips();
+    }
+
+    /** Null when there is none. */
+    static ShipWorld world(World world) {
+        if (world.isRemote) return ShipClient.shipsIn(world);
+        ShipServer server = CoreManager.ships();
+        return server == null ? null : server.getShips();
     }
 
     public static Iterable<? extends Ship> touching(World world, AxisAlignedBB box) {

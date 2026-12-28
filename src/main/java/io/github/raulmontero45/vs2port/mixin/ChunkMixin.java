@@ -1,6 +1,7 @@
 package io.github.raulmontero45.vs2port.mixin;
 
 import io.github.raulmontero45.vs2port.CoreManager;
+import io.github.raulmontero45.vs2port.client.ShipClient;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -20,7 +21,9 @@ public abstract class ChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
     private void vs2port$tellCore(BlockPos pos, IBlockState state, CallbackInfoReturnable<IBlockState> cir) {
         World world = ((Chunk) (Object) this).getWorld();
-        if (cir.getReturnValue() != null && !world.isRemote) CoreManager.blockChanged(world, pos, cir.getReturnValue(), state);
+        if (cir.getReturnValue() == null) return;
+        if (world.isRemote) ShipClient.blockChanged(world, pos, cir.getReturnValue(), state);
+        else CoreManager.blockChanged(world, pos, cir.getReturnValue(), state);
     }
 
     /** Trees and villages must not appear among the ships. */

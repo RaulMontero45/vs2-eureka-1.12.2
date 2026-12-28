@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import java.util.function.Predicate;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -18,6 +19,7 @@ public final class ShipPaths {
 
     /** The ship block at this place in the world that isn't air and fits, or null. */
     public static BlockPos shipBlock(World world, BlockPos pos, Predicate<BlockPos> fits) {
+        if (!VS2Config.aiOnShips) return null;
         Vec3d middle = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         for (Ship ship : Ships.touching(world, new AxisAlignedBB(middle.x, middle.y, middle.z, middle.x, middle.y, middle.z))) {
             BlockPos there = new BlockPos(Ships.transform(ship.getWorldToShip(), middle));

@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.VS2Config;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
@@ -16,6 +17,6 @@ public abstract class BlockVineMixin {
 
     @WrapOperation(method = "updateTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;I)Z"))
     private boolean vs2port$stayOnShip(World world, BlockPos pos, IBlockState state, int flags, Operation<Boolean> original) {
-        return ShipBlocksNearby.isOutsideOwnShip(world, pos) || original.call(world, pos, state, flags);
+        return VS2Config.preventVinesEscapingShip && ShipBlocksNearby.isOutsideOwnShip(world, pos) || original.call(world, pos, state, flags);
     }
 }

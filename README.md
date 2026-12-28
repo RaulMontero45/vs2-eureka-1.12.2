@@ -77,14 +77,24 @@ there, except for the engine: it takes a furnace and stone slabs, because 1.12.2
   taking more fuel. Without engines, a ship goes up to 3 blocks per second. Water slows it down, a small raft to about 2.
 - Let go of V and wait a moment before you press C, or the ship keeps sinking.
 
+### Settings
+
+Both mods write their settings to the `config` folder when the game starts: `vs2port.cfg` and `eurekaport.cfg`. They have the
+same names and defaults as in VS2 and Eureka. Change them while the game is closed.
+
+A ship below the water surface is full of water, also if it has no holes. That is VS2's default too. To keep closed rooms
+dry, set both `enableConnectivity` and `enableClientConnectivity` in `vs2port.cfg` to `true`. A single hole lets the water
+in again. VS2 calls this experimental.
+
 ### Known gaps
 
 - Not tested yet: servers, and more than one player.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
-  doesn't have those materials. So are its settings, and what it adds for other mods.
-- Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks.
-- A ship below the water surface is full of water, also if it has no holes. VS2 does the same by default, but has a
-  setting that keeps the air inside dry. This port doesn't have that setting yet.
+  doesn't have those materials. So is what it adds for other mods.
+- Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
+- With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
+  VS2 doesn't hide it either.
+- Turning a very big ship back into blocks high above the ground can freeze the game for a few seconds.
 - Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned or tilted, they may take a
   wrong step.
 

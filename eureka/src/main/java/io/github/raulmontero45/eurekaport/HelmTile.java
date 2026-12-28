@@ -31,7 +31,7 @@ public final class HelmTile extends TileEntity implements ITickable {
         if (ShipApi.shipAt(world, pos) != null) return;
         try {
             var blocks = ShipBlocks.connectedTo(world, pos);
-            if (blocks == null) player.sendStatusMessage(new TextComponentTranslation("eurekaport.helm.too_big", ShipBlocks.MAX_SHIP_BLOCKS), true);
+            if (blocks == null) player.sendStatusMessage(new TextComponentTranslation("eurekaport.helm.too_big", EurekaConfig.maxShipBlocks), true);
             else ShipApi.makeShip(world, blocks);
         } catch (IllegalArgumentException refused) {
             player.sendStatusMessage(new TextComponentString(refused.getMessage()), true);

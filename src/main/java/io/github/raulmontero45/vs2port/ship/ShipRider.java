@@ -29,6 +29,11 @@ public interface ShipRider {
 
     void vs2port$setReported(ShipSpot spot);
 
+    /** In a closed room of a ship, where water around the ship doesn't get in. */
+    boolean vs2port$isSealed();
+
+    void vs2port$setSealed(boolean sealed);
+
     /** The ship this entity stands on or sits on, or null. */
     static Long shipOf(Entity entity) {
         if (entity.getRidingEntity() instanceof ShipSeat) {

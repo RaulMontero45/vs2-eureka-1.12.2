@@ -20,7 +20,6 @@ public final class BalloonBlock extends Block {
         "red_balloon", "orange_balloon", "yellow_balloon", "lime_balloon", "green_balloon", "light_blue_balloon", "cyan_balloon", "blue_balloon",
         "purple_balloon", "magenta_balloon", "pink_balloon", "brown_balloon").map(BalloonBlock::new).toList();
     public static final BalloonBlock PLAIN = ALL.get(0);
-    private static final float POP_SIDE_BALLOON_CHANCE = 0.3F;
 
     private BalloonBlock(String name) {
         super(Material.CLOTH);
@@ -40,7 +39,7 @@ public final class BalloonBlock extends Block {
         world.destroyBlock(pos, false);
         for (EnumFacing side : EnumFacing.VALUES) {
             BlockPos next = pos.offset(side);
-            if (world.getBlockState(next).getBlock() == this && world.rand.nextFloat() < POP_SIDE_BALLOON_CHANCE) world.destroyBlock(next, false);
+            if (world.getBlockState(next).getBlock() == this && world.rand.nextFloat() < EurekaConfig.popSideBalloonChance) world.destroyBlock(next, false);
         }
     }
 }

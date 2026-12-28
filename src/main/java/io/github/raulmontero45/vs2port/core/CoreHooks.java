@@ -10,7 +10,7 @@ import org.valkyrienskies.core.internal.world.VsiPlayer;
 
 /**
  * What vs-core asks of the game it runs in. Contains no Minecraft code, so it also works in core-check.
- * The connectivity, drag and lift values are plain defaults until the port has a config file.
+ * The core reads its connectivity, drag and lift settings from VSCoreConfig, so the values here are plain defaults.
  */
 public class CoreHooks implements VsiCoreHooksOut {
 

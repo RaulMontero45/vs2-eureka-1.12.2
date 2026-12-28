@@ -1,5 +1,21 @@
 package io.github.raulmontero45.vs2port.client;
 
+import org.joml.Vector3d;
+import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.World;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.block.state.IBlockState;
+import java.util.Set;
+import java.util.List;
+import java.util.HashSet;
+import java.util.ArrayList;
+import io.github.raulmontero45.vs2port.ship.WorldTerrain;
+import io.github.raulmontero45.vs2port.ship.ShipServer;
+import io.github.raulmontero45.vs2port.ship.ChangedSections;
+import io.github.raulmontero45.vs2port.VS2Config;
+import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.Network;
 import io.github.raulmontero45.vs2port.ship.ShipDragger;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
@@ -21,6 +37,11 @@ public final class ShipClient {
     private static volatile VsiClientShipWorld ships;
     /** What the server was last told about this player. */
     private static ShipSpot reported;
+    /** The camera stays dry a bit longer than the player, so that it doesn't flicker. */
+    private static int dryTicks;
+    private static final Set<Long> CHUNKS = new HashSet<>();
+    private static final ChangedSections CHANGED = new ChangedSections();
+    private static final Set<String> DIMENSIONS = new HashSet<>();
 
     private ShipClient() { }
 
@@ -51,6 +72,10 @@ public final class ShipClient {
         if (old == null) return;
         Minecraft.getMinecraft().addScheduledTask(() -> {
             SeamlessChunksManager.cleanup();
+            CHUNKS.clear();
+            CHANGED.clear();
+            DIMENSIONS.clear();
+            dryTicks = 0;
             old.destroyWorld();
             core.getHooks().afterDisconnect();
         });
@@ -63,9 +88,12 @@ public final class ShipClient {
         if (current == null || connection == null || mc.world == null || mc.isGamePaused()) return;
         ShipControls.tick(mc);
         SocketAddress server = connection.getNetworkManager().getRemoteAddress();
+        CHANGED.send(core, CoreManager.blocks(), mc.world, current);
         current.tickNetworking(server);
         current.postTick();
         ShipDragger.carryAll(mc.world);
+        if (((ShipRider) mc.player).vs2port$isSealed()) dryTicks = VS2Config.sealedAreaCameraGracePeriod;
+        else if (dryTicks > 0) dryTicks--;
         reportSpot(mc);
     }
 
@@ -104,6 +132,41 @@ public final class ShipClient {
             start.goTo(spot, 3);
             rider.vs2port$setSpot(start);
         });
+    }
+
+    public static boolean isCameraDry() { return dryTicks > 0; }
+
+    /** For questions about closed rooms, which the core can only answer in dimensions it knows. */
+    public static VsiClientShipWorld shipsIn(World world) {
+        VsiClientShipWorld current = ships;
+        if (current == null) return null;
+        String dimension = ShipServer.dimensionId(world);
+        if (DIMENSIONS.add(dimension)) current.addDimension(dimension, ShipServer.Y_RANGE, new Vector3d(0, -10, 0), ShipServer.SEA_LEVEL, ShipServer.ATMOSPHERE_TOP);
+        return current;
+    }
+
+    /** The core looks for closed rooms on this side too, if the settings say so. */
+    public static void chunkArrived(Chunk chunk) {
+        if (!VS2Config.isConnectivityEnabled(true) || !CoreManager.isShipyard(chunk.x, chunk.z)) return;
+        String dimension = ShipServer.dimensionId(chunk.getWorld());
+        VsiClientShipWorld ships = shipsIn(chunk.getWorld());
+        if (ships == null) return;
+        List<VsiTerrainUpdate> updates = new ArrayList<>();
+        WorldTerrain.addChunk(core, CoreManager.blocks(), chunk, updates);
+        if (CHUNKS.add(ChunkPos.asLong(chunk.x, chunk.z))) ships.addTerrainUpdates(dimension, updates);
+        else for (VsiTerrainUpdate update : updates) ships.forceUpdateConnectivityChunk(dimension, update.getChunkX(), update.getChunkY(), update.getChunkZ(), update);
+    }
+
+    public static void chunkLeft(int x, int z) {
+        if (!CHUNKS.remove(ChunkPos.asLong(x, z))) return;
+        List<VsiTerrainUpdate> updates = new ArrayList<>();
+        for (int y = 0; y < WorldTerrain.SECTIONS; y++) updates.add(core.newDeleteTerrainUpdate(x, y, z));
+        ships().addTerrainUpdates(ShipServer.dimensionId(Minecraft.getMinecraft().world), updates);
+    }
+
+    public static void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
+        if (!VS2Config.isConnectivityEnabled(true) || !CHUNKS.contains(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4))) return;
+        if (CoreManager.blocks().get(before).type != CoreManager.blocks().get(after).type) CHANGED.add(pos);
     }
 
     /** Moves the ships smoothly between two ticks. Called before each frame. */
