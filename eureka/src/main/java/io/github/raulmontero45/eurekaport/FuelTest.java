@@ -139,7 +139,8 @@ public final class FuelTest implements AutoTest.Step {
     private void check(WorldServer world) {
         int bucket = (int) (20000 * EurekaConfig.engineFuelMultiplier);
         EngineTile lava = engine(world, LAVA);
-        say(lava.getFuelLeft() > bucket - 250 && lava.getFuelLeft() < bucket, "a lava bucket from the hopper above burns, " + lava.getFuelLeft() + " of " + bucket + " ticks left");
+        long passed = world.getTotalWorldTime() - filledAt;
+        say(lava.getFuelLeft() >= bucket - passed - 1 && lava.getFuelLeft() < bucket, "a lava bucket from the hopper above burns, " + lava.getFuelLeft() + " of " + bucket + " ticks left");
         say(count(items(world, LAVA.down()), Items.BUCKET) == 1, "the empty bucket is in the hopper below");
         say(count(lava, Items.LAVA_BUCKET) == 1 && count(items(world, LAVA.down()), Items.LAVA_BUCKET) == 0, "the second lava bucket waits in the engine");
 
@@ -154,7 +155,6 @@ public final class FuelTest implements AutoTest.Step {
         EngineTile liquid = engine(world, LIQUID);
         int burned = liquidAtFirst - liquid.getFuelLeft();
         // This can run before or after the engine in a tick
-        long passed = world.getTotalWorldTime() - filledAt;
         say(Math.abs(burned - passed) <= 1, "liquid lava burned for " + burned + " ticks in " + passed);
         for (EngineTile engine : new EngineTile[] {lava, coal, side, liquid}) say(engine.getHeatLevel() > 0, "the engine is hot: " + engine.getHeat());
     }

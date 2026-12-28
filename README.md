@@ -16,7 +16,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 
 1. ~~The VS2 physics core runs inside 1.12.2~~ (done)
 2. ~~A block becomes a ship that falls and lands~~ (done)
-3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done, but not tested with several players yet)
+3. ~~Ships are drawn, and their positions and blocks are sent to players~~ (done)
 4. ~~Players can walk on ships and use their blocks~~ (done, with the gaps listed below)
 5. ~~Players can steer ships~~ (done, with everything Eureka has for it)
 6. ~~A command turns ships back into blocks~~ (done)
