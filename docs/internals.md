@@ -27,6 +27,9 @@ One `VsiPipeline` holds a ship world. The physics runs on its own thread at 60 s
 3. Handle `shipWorld.getChunkWatchTasks()`: load the ship's chunks and send their blocks with `addTerrainUpdates`
 4. `pipeline.postTickGame()`, after which ship positions are up to date
 
+On a client, the core starts paused. Call `pipeline.setArePhysicsRunning(true)`, or ships hang in the air. VS2 sets this
+every frame, so that ships freeze when a single-player game is paused.
+
 Before that, block types go in through `registerBlockStates`, and each dimension through `addDimension`.
 Block changes are reported with `onSetBlock`, which also updates the ship's mass.
 

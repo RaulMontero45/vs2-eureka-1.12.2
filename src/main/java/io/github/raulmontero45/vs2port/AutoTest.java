@@ -27,6 +27,8 @@ public final class AutoTest {
         if (event.phase != TickEvent.Phase.END) return;
         if (!opened && mc.currentScreen instanceof GuiMainMenu) {
             opened = true;
+            // The test window is usually in the background, and that must not pause the server
+            mc.gameSettings.pauseOnLostFocus = false;
             WorldSettings settings = new WorldSettings(0, GameType.CREATIVE, false, false, WorldType.FLAT);
             mc.launchIntegratedServer("vs2port-autotest", "vs2port-autotest", settings.enableCommands());
         } else if (!started && mc.player != null && mc.getIntegratedServer() != null) {

@@ -59,6 +59,8 @@ public final class DropTest {
         this.core = core;
         this.log = log;
         pipeline = core.newPipeline();
+        // On a client the core starts paused, so that ships can freeze when the player pauses the game
+        pipeline.setArePhysicsRunning(true);
         world = pipeline.getShipWorld();
         air = core.getBlockTypes().getAir();
         stone = core.getBlockTypes().getType(stoneState);

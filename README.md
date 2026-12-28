@@ -8,7 +8,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Milestones
 
-1. The VS2 physics core runs inside 1.12.2 (in progress)
+1. ~~The VS2 physics core runs inside 1.12.2~~ (done)
 2. A block becomes a ship that falls and lands
 3. Ships render and sync in multiplayer
 4. Players can walk on ships and use their blocks
@@ -16,7 +16,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Installing
 
-Not ready for players yet. When it is, you will need Cleanroom, this mod, and **vs-core**.
+Not ready for players yet. When it is, you will need Cleanroom, Forgelin, this mod, and **vs-core**.
 
 vs-core is the Valkyrien Skies team's physics core. We found no public license for it, so this project never includes
 or re-uploads it. The original files are on the team's own Maven, version `1.1.0+2d6eb6ff55`:
@@ -26,7 +26,7 @@ or re-uploads it. The original files are on the team's own Maven, version `1.1.0
 - [api](https://maven.valkyrienskies.org/org/valkyrienskies/core/api/1.1.0%2B2d6eb6ff55/api-1.1.0%2B2d6eb6ff55.jar)
 - [util](https://maven.valkyrienskies.org/org/valkyrienskies/core/util/1.1.0%2B2d6eb6ff55/util-1.1.0%2B2d6eb6ff55.jar)
 
-Loading these from the `mods` folder is untested.
+Loading these from the `mods` folder is untested, and so is running with Forgelin.
 
 ## Developing
 
@@ -38,6 +38,9 @@ You need a Java 25 JDK, with `JAVA_HOME` pointing at it. On Windows, clone into 
 | `gradlew runClient -Pextra_jvm_args=-Dvs2port.autotest=true` | Opens a flat world, runs the physics test, then quits |
 | `gradlew -p core-check run` | Runs the same physics test without Minecraft |
 | `gradlew build` | Builds the jar into `build/libs` |
+
+If the game freezes at startup right after the `LWJGL Version` log line, Windows' hardware information service (WMI) is
+not responding. Restart Windows, or add `-Doshi.util.wmi.timeout=2000` to the JVM arguments.
 
 [docs/internals.md](docs/internals.md) explains how the code fits together.
 

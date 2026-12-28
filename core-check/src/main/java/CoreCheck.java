@@ -6,12 +6,17 @@ import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
 import org.valkyrienskies.core.internal.physics.blockstates.VsiBlockState;
 
-/** Runs the drop test on vs-core alone, without Minecraft: gradlew -p core-check run */
+/**
+ * Runs the drop test on vs-core alone, without Minecraft: gradlew -p core-check run
+ * Add --args=client to use the core the way a player's game does. It starts paused there, unlike on a server.
+ */
 public class CoreCheck {
     public static void main(String[] args) throws Exception {
-        System.out.println("Java " + System.getProperty("java.version"));
-        VsiCore core = VsiCoreFactory.getInstance().newVsCoreServer(
-            new CoreHooks(false, Paths.get("build/config"), () -> null));
+        boolean client = args.length > 0 && args[0].equals("client");
+        System.out.println("Java " + System.getProperty("java.version") + ", " + (client ? "client" : "server") + " core");
+        CoreHooks hooks = new CoreHooks(client, Paths.get("build/config"), () -> null);
+        VsiCoreFactory factory = VsiCoreFactory.getInstance();
+        VsiCore core = client ? factory.newVsCoreClient(hooks) : factory.newVsCoreServer(hooks);
         VsiBlockState stone = DropTest.fullCube(core);
         core.registerBlockStates(Collections.singletonList(stone));
         DropTest test = new DropTest(core, stone, s -> System.out.println("[drop test] " + s));
