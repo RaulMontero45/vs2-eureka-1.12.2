@@ -41,6 +41,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
     private Vec3d ownPlace;
     private Vec3d otherPlace;
     private double ownDrift;
+    private int watched;
     private double otherDrift;
     private int steering;
     private Vec3d from;
@@ -58,8 +59,20 @@ public final class TwoPlayersTest implements AutoTest.Step {
     @Override
     public Boolean tick() {
         ticks++;
+        if (LAG > 0 && watching) stutter();
         watch();
         return GUEST ? guest() : host();
+    }
+
+    /** With -Dvs2port.autotest.lag=150, this game is that many milliseconds slower in each tick in which it watches. */
+    private static final int LAG = Integer.getInteger("vs2port.autotest.lag", 0);
+
+    private static void stutter() {
+        try {
+            Thread.sleep(LAG);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // Both
@@ -77,20 +90,27 @@ public final class TwoPlayersTest implements AutoTest.Step {
         ownPlace = onShip(mc.player);
         otherPlace = onShip(other());
         ownDrift = otherDrift = 0;
+        watched = 0;
         watching = true;
     }
 
     private void watch() {
         if (!watching || ship() == null || other() == null) return;
+        // On a slow computer the guest can be done first, and then gets up and pushes the host away
+        if (!GUEST && step == 9 && ticks > 30 && !other().isRiding()) {
+            watching = false;
+            return;
+        }
+        watched++;
         ownDrift = Math.max(ownDrift, onShip(mc.player).distanceTo(ownPlace));
         otherDrift = Math.max(otherDrift, onShip(other()).distanceTo(otherPlace));
     }
 
     private String seen(String who) {
         watching = false;
-        String result = String.format("%s moved %.2f on the ship, saw the other move %.2f, own place %.1f %.1f %.1f, other's %.1f %.1f %.1f", who, ownDrift, otherDrift,
+        String result = String.format("%s moved %.2f on the ship in %d ticks, saw the other move %.2f, own place %.1f %.1f %.1f, other's %.1f %.1f %.1f", who, ownDrift, watched, otherDrift,
             ownPlace.x, ownPlace.y, ownPlace.z, otherPlace.x, otherPlace.y, otherPlace.z);
-        if (ownDrift > 0.3 || otherDrift > 0.6 || Math.abs(ownPlace.y) > 0.2 || Math.abs(otherPlace.y) > 0.3) result = "WRONG " + result;
+        if (watched < 5 || ownDrift > 0.3 || otherDrift > 0.6 || Math.abs(ownPlace.y) > 0.2 || Math.abs(otherPlace.y) > 0.3) result = "WRONG " + result;
         return result;
     }
 
@@ -105,7 +125,9 @@ public final class TwoPlayersTest implements AutoTest.Step {
     private Boolean guest() {
         if (steering > 0) steer();
         String order = heard.poll();
-        if (order == null) return ticks > 3000 ? Boolean.FALSE : null;
+        if (order == null) return ticks > 6000 ? Boolean.FALSE : null;
+        // Only counts the time without orders, because the other game may start much later
+        ticks = 0;
         String[] words = order.split(" ");
         switch (words[0]) {
             case "!helm":
@@ -179,7 +201,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 return next();
             case 1:
                 // The other game may still be starting
-                if (players < 2) return ticks > 3000 ? end("nobody joined") : null;
+                if (players < 2) return ticks > 6000 ? end("nobody joined") : null;
                 if (ticks % 20 != 0 || other() == null) return null;
                 mc.player.sendChatMessage("#build");
                 return next();

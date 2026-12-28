@@ -246,7 +246,7 @@ uses each: menus, engine, anchor, redstone, recipes, a pig that walks on deck, a
 For two players, start one game with `-Dvs2port.autotest.host=25599` as well, and a second one, in another folder and with
 another name, with `-Dvs2port.autotest.join=25599`. Both must pass. See `TwoPlayersTest`.
 For a dedicated server, start that with `-Dvs2port.autotest.server=true` and `online-mode=false`. Both games then join its
-port, one of them with `-Dvs2port.autotest.lead=true`.
+port, one of them with `-Dvs2port.autotest.lead=true`. `-Dvs2port.autotest.lag=150` makes a game stutter.
 
 Some of Minecraft's methods only exist in the client, for example `new AxisAlignedBB(Vec3d, Vec3d)`. They compile, work in
 singleplayer and crash a dedicated server. Look for `@SideOnly(Side.CLIENT)` before you use or change a method outside the
