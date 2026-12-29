@@ -11,6 +11,24 @@ public final class VS2Config {
     @Config.Comment("Enable/Disable Connectivity (Experimental). Keeps the air in closed rooms of ships below the water surface dry")
     public static boolean enableConnectivity = false;
 
+    @Config.Comment("Enable/Disable Splitting (Experimental). Parts that break off a ship become ships of their own. Needs enableConnectivity")
+    public static boolean enableSplitting = false;
+
+    @Config.Comment("The default grace timer for splitting. A split won't occur after a block break at a position until this many ticks have passed")
+    public static int defaultSplitGraceTimer = 2;
+
+    @Config.Comment("If true, enables buoyancy from serverside air pockets. Needs enableConnectivity")
+    public static boolean enablePocketBuoyancy = false;
+
+    @Config.Comment("Buoyancy factor added per cubic meter of air pocket inside a ship")
+    public static double buoyancyFactorPerPocketVolume = 0.05;
+
+    @Config.Comment("The physics engine: KRUNCH_CLASSIC, KRUNCH_PHYSX or KRUNCH_JOLT")
+    public static String physicsBackend = "KRUNCH_CLASSIC";
+
+    @Config.Comment("Ships with more blocks than this get a simpler shape for collisions. -1 turns that off")
+    public static int lodDetail = 8192;
+
     @Config.Comment("Enable/Disable Block Edge Connectivity (WARNING! May significantly increase memory usage)")
     public static boolean enableBlockEdgeConnectivity = true;
 
@@ -50,6 +68,9 @@ public final class VS2Config {
     @Config.Comment("By default, the server checks that player movement is legal. Players on ships move illegally, so this option disables that check near ships")
     public static boolean enableMovementChecks = false;
 
+    @Config.Comment("If true, teleportation into the shipyard is redirected to the ship it belongs to instead")
+    public static boolean transformTeleports = true;
+
     @Config.Comment("If true, when a player disconnects, their position on the ship is saved such that if the ship is moved, when they reconnect they will be teleported to the same position in the ship as they left, instead of being left behind")
     public static boolean teleportReconnectedPlayers = true;
 
@@ -71,7 +92,41 @@ public final class VS2Config {
     @Config.Comment("Allow rudimentary pathfinding on ships")
     public static boolean aiOnShips = true;
 
-    @Config.Comment("Default mass for blocks that do not have it defined in code")
+    @Config.Comment("Scale of the mini ship creator")
+    public static double miniShipSize = 0.5;
+
+    @Config.Comment("Minimum scale of ships")
+    public static double minScaling = 0.25;
+
+    @Config.Comment("Set when the Mass Tooltip is Visible. ADVANCED is while F3+H is on")
+    public static MassTooltip massTooltipVisibility = MassTooltip.ADVANCED;
+
+    @Config.Comment("Use Imperial Units to show Mass")
+    public static boolean useImperialUnits = false;
+
+    @Config.Comment("Renders the VS2 debug HUD with TPS")
+    public static boolean renderDebugText = false;
+
+    @Config.Comment("The permission level that each /vs command needs, from 0 to 4")
+    public static final Commands commands = new Commands();
+
+    public enum MassTooltip { ALWAYS, ADVANCED, DISABLED }
+
+    public static final class Commands {
+        public int deleteShipCommandPerms = 2;
+        public int getShipCommandPerms = 0;
+        @Config.Comment("For /vs get-air and /vs get-gravity")
+        public int getAirValuesPerms = 0;
+        public int renameShipCommandPerms = 2;
+        public int remassShipCommandPerms = 2;
+        public int scaleShipCommandPerms = 2;
+        public int setStaticShipCommandPerms = 2;
+        public int teleportShipCommandPerms = 2;
+        public int changeBackendCommandPerms = 4;
+        public int dryShipCommandPerms = 2;
+    }
+
+    @Config.Comment("Default mass for blocks that do not have it defined in data or code. Blocks with masses below 100 float in water")
     public static double defaultBlockMass = 1000;
 
     @Config.Comment("Default elasticity coefficient for blocks. Higher values make blocks more bouncy")

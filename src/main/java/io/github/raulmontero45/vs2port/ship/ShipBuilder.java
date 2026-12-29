@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.server.management.PlayerChunkMapEntry;
+import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -28,6 +29,7 @@ import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3i;
 import org.joml.primitives.AABBdc;
+import org.joml.primitives.AABBic;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.internal.ships.VsiServerShip;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
@@ -62,14 +64,31 @@ public final class ShipBuilder {
         return build(ships, world, blocks);
     }
 
-    /** These blocks become one ship, except for air and liquids. Returns null if nothing is left. */
-    public static ServerShip build(VsiServerShipWorld ships, WorldServer world, Collection<BlockPos> wanted) {
+    /** VS2's assemble_blacklist. These never become part of a ship. */
+    private static final Set<Block> NEVER = Set.of(Blocks.BEDROCK, Blocks.BARRIER, Blocks.END_GATEWAY, Blocks.END_PORTAL, Blocks.END_PORTAL_FRAME,
+        Blocks.COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK, Blocks.REPEATING_COMMAND_BLOCK, Blocks.STRUCTURE_BLOCK, Blocks.STRUCTURE_VOID);
+
+    public static ServerShip build(VsiServerShipWorld ships, WorldServer world, Collection<BlockPos> wanted) { return build(ships, world, wanted, 1, 0); }
+
+    /**
+     * These blocks become one ship, except for air and what VS2 forbids. They may be part of another ship, and then the new one
+     * keeps its place, angle and speed. Translated from VS2's assembleToShip. Returns null if nothing is left.
+     *
+     * @param scale how large it is, compared to where the blocks come from, but at least minScale
+     */
+    public static ServerShip build(VsiServerShipWorld ships, WorldServer world, Collection<BlockPos> wanted, double scale, double minScale) {
+        ServerShip source = null;
+        boolean first = true;
         Set<BlockPos> unique = new LinkedHashSet<>();
         BlockPos min = null;
         BlockPos max = null;
         for (BlockPos pos : wanted) {
-            if (CoreManager.isShipyard(pos.getX() >> 4, pos.getZ() >> 4)) throw new IllegalArgumentException("That is already part of a ship");
-            if (world.isAirBlock(pos) || world.getBlockState(pos).getMaterial().isLiquid()) continue;
+            ServerShip owner = CoreManager.isShipyard(pos.getX() >> 4, pos.getZ() >> 4) ? (ServerShip) Ships.owning(world, pos) : null;
+            if (first) source = owner;
+            else if (source != owner && (source == null || owner == null)) throw new IllegalArgumentException("Cannot assemble between ship and world!");
+            else if (source != owner && source.getId() != owner.getId()) throw new IllegalArgumentException("Cannot assemble something between two ships!");
+            first = false;
+            if (world.isAirBlock(pos) || NEVER.contains(world.getBlockState(pos).getBlock())) continue;
             unique.add(pos.toImmutable());
             min = min == null ? pos : new BlockPos(Math.min(min.getX(), pos.getX()), Math.min(min.getY(), pos.getY()), Math.min(min.getZ(), pos.getZ()));
             max = max == null ? pos : new BlockPos(Math.max(max.getX(), pos.getX()), Math.max(max.getY(), pos.getY()), Math.max(max.getZ(), pos.getZ()));
@@ -83,8 +102,11 @@ public final class ShipBuilder {
         List<BlockPos> blocks = new ArrayList<>(unique);
 
         BlockPos middle = min.add(size.getX() / 2, size.getY() / 2, size.getZ() / 2);
-        ServerShip ship = ships.createNewShipAtBlock(
-            new Vector3i(middle.getX(), middle.getY(), middle.getZ()), false, 1.0, ShipServer.dimensionId(world));
+        double newScale = Math.max(minScale, scale * (source == null ? 1 : source.getTransform().getShipToWorldScaling().x()));
+        Vector3d start = new Vector3d(middle.getX() + 0.5, middle.getY() + 0.5, middle.getZ() + 0.5);
+        if (source != null) source.getShipToWorld().transformPosition(start);
+        ServerShip ship = ships.createNewShipAtBlock(new Vector3i((int) Math.floor(start.x), (int) Math.floor(start.y), (int) Math.floor(start.z)),
+            false, newScale, ShipServer.dimensionId(world));
         Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
         BlockPos offset = new BlockPos(home.x, home.y, home.z).subtract(middle);
         List<BlockPos> targets = new ArrayList<>();
@@ -98,8 +120,11 @@ public final class ShipBuilder {
         Vector3d center = new Vector3d(ship.getInertiaData().getCenterOfMass());
         if (center.isFinite()) {
             Vector3d place = new Vector3d(center).sub(offset.getX(), offset.getY(), offset.getZ());
-            ((VsiServerShip) ship).unsafeSetKinematics(CoreManager.core().newBodyKinematics(new Vector3d(), new Vector3d(),
-                CoreManager.core().newBodyTransform(place, new Quaterniond(), new Vector3d(1, 1, 1), center)));
+            if (source != null) source.getShipToWorld().transformPosition(place);
+            ((VsiServerShip) ship).unsafeSetKinematics(CoreManager.core().newBodyKinematics(
+                source == null ? new Vector3d() : new Vector3d(source.getVelocity()), source == null ? new Vector3d() : new Vector3d(source.getAngularVelocity()),
+                CoreManager.core().newBodyTransform(place, source == null ? new Quaterniond() : new Quaterniond(source.getTransform().getShipToWorldRotation()),
+                    new Vector3d(newScale), center)));
         }
         ship.setStatic(false);
         return ship;
@@ -170,6 +195,20 @@ public final class ShipBuilder {
         server.getDrivers().remove(ship.getId());
         lift(world, around);
         return blocks.size();
+    }
+
+    /** Translated from VS2's deleteShip. Without deleteBlocks, they stay behind where no one can reach them. */
+    public static void delete(ShipServer server, WorldServer world, ServerShip ship, boolean deleteBlocks, boolean dropBlocks) {
+        AABBic box = ship.getShipAABB();
+        server.getSplitter().setEnabled(ship.getId(), false);
+        if (deleteBlocks && box != null) {
+            for (BlockPos pos : BlockPos.getAllInBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                if (world.isAirBlock(pos)) continue;
+                if (dropBlocks) world.destroyBlock(pos, true); else world.setBlockState(pos, Blocks.AIR.getDefaultState(), 2);
+            }
+        }
+        // It may be gone already, because it has no blocks
+        if (server.getShips().getAllShips().getById(ship.getId()) != null) server.delete(ship);
     }
 
     /** The blocks may have moved by half a block, into whoever stood there. */

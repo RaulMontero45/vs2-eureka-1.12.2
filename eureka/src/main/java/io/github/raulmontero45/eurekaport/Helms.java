@@ -180,7 +180,7 @@ public final class Helms extends WorldSavedData {
             one.setInteger("anchorsActive", control.anchorsActive);
             EurekaControl.Input input = control.control;
             if (control.cruising && input != null) {
-                one.setIntArray("cruise", new int[] {input.ahead().getHorizontalIndex(), input.forward(), input.left(), input.up()});
+                one.setIntArray("cruise", new int[] {input.ahead().getHorizontalIndex(), (int) input.forward(), (int) input.left(), (int) input.up()});
             }
             list.appendTag(one);
         });

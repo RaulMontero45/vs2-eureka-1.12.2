@@ -141,7 +141,7 @@ public final class ShipClient {
         VsiClientShipWorld current = ships;
         if (current == null) return null;
         String dimension = ShipServer.dimensionId(world);
-        if (DIMENSIONS.add(dimension)) current.addDimension(dimension, ShipServer.Y_RANGE, new Vector3d(0, -10, 0), ShipServer.SEA_LEVEL, ShipServer.ATMOSPHERE_TOP);
+        if (DIMENSIONS.add(dimension)) ShipServer.addDimension(current, world);
         return current;
     }
 

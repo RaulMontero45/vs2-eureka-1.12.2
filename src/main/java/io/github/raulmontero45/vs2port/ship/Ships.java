@@ -28,7 +28,7 @@ public final class Ships {
     }
 
     /** Null when there is none. */
-    static ShipWorld world(World world) {
+    public static ShipWorld world(World world) {
         if (world.isRemote) return ShipClient.shipsIn(world);
         ShipServer server = CoreManager.ships();
         return server == null ? null : server.getShips();

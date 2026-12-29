@@ -1,16 +1,21 @@
 package io.github.raulmontero45.vs2port.mixin;
 
 import io.github.raulmontero45.vs2port.VS2Config;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipCollision;
 import io.github.raulmontero45.vs2port.ship.Ships;
+import java.util.Collections;
+import java.util.Set;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.play.client.CPacketPlayerDigging;
+import net.minecraft.network.play.server.SPacketPlayerPosLook;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +31,19 @@ public abstract class NetHandlerPlayServerMixin {
         target = "Lnet/minecraft/entity/player/EntityPlayerMP;isInvulnerableDimensionChange()Z"))
     private boolean vs2port$trustNearShips(EntityPlayerMP player, Operation<Boolean> original) {
         return original.call(player) || !VS2Config.enableMovementChecks && ShipCollision.isNear(player);
+    }
+
+    /** Who is sent to a block of a ship, for example by /tp, arrives where it appears. */
+    @WrapMethod(method = "setPlayerLocation(DDDFFLjava/util/Set;)V")
+    private void vs2port$goToShip(double x, double y, double z, float yaw, float pitch, Set<SPacketPlayerPosLook.EnumFlags> relative, Operation<Void> original) {
+        World world = ((NetHandlerPlayServer) (Object) this).player.world;
+        Ship ship = VS2Config.transformTeleports ? Ships.owning(world, new BlockPos(x, y, z)) : null;
+        if (ship == null) {
+            original.call(x, y, z, yaw, pitch, relative);
+            return;
+        }
+        Vec3d at = Ships.transform(ship.getShipToWorld(), new Vec3d(x, y, z));
+        original.call(at.x, at.y, at.z, yaw, pitch, Collections.<SPacketPlayerPosLook.EnumFlags>emptySet());
     }
 
     /** Or players on ships would be kicked for flying. */

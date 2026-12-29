@@ -15,7 +15,9 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `CoreManager` | Creates the single `VsiCore` and passes game events to the ships |
 | `ship.ShipServer` | The ships of the open world: ticks the core and keeps it informed |
 | `ship.WorldTerrain` | Sends one dimension's chunks to the core and keeps ship chunks loaded |
-| `ship.BlockPhysics` | Shape, weight and friction of every block |
+| `ship.BlockPhysics`, `ship.BlockWeights` | Shape, weight and friction of every block |
+| `ship.ShipSplitter` | Makes ships of the parts that break off |
+| `ship.AirPockets` | Lets closed rooms lift a ship, if the settings say so |
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
 | `ship.ShipLight` | Lights the blocks after they moved |
 | `ship.NewShips` | Holds back the disappearing blocks until players have the new ship, or the new blocks when a ship lands |
@@ -40,7 +42,9 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `client.ShipBlockListener` | Tells the renderer which blocks changed and which are being broken |
 | `mixin.*` | The places where Minecraft itself has to change, see below |
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
-| `ShipCommand` | `/vs2` |
+| `ShipCommand`, `VsCommand` | `/vs2`, and VS2's own `/vs` |
+| `ShipItems` | VS2's tools |
+| `client.ShipInfo` | Weights in tooltips, the F3 screen and VS2's debug text |
 | `ShipTest`, `client.ShipViewTest`, `client.ShipPlayTest`, `AutoTest` | The in-game test |
 
 The Eureka port is its own mod in `eureka/`, with its own jar:
@@ -53,6 +57,7 @@ The Eureka port is its own mod in `eureka/`, with its own jar:
 | `HelmBlock`, `BalloonBlock`, `FloaterBlock`, `EngineBlock`, `AnchorBlock`, `BallastBlock` | The blocks |
 | `HelmTile`, `HelmMenu`, `client.HelmScreen` | The helm's menu: assemble, align, disassemble |
 | `EngineTile`, `EngineMenu`, `client.EngineScreen` | Fuel, heat and power |
+| `EurekaApi`, `EngineStats` | What addons may use |
 | `ShipBlocks` | Finds the blocks that become a ship |
 | `client.WheelRenderer` | Draws the turning wheel |
 | `client.ShipDriveTest`, `EurekaPartsTest`, `AssembleTest`, `DeckTest` | The in-game test: steer ships, use every part, stand on blocks that become a ship, and use what is on deck |
@@ -231,9 +236,23 @@ went down, or a short tap would get lost.
 
 ## Block weights
 
-The numbers come from VS2's `vs_mass` data. Block names changed after 1.12, so here they are chosen by material, with
-exceptions for some blocks. Blocks from other mods get the weight of their material. Partial blocks weigh less, by volume.
-Fences and other blocks that change shape with their neighbors use their unconnected shape for now.
+The numbers are those of VS2's `vs_mass` data. `tools/block_weights.py` looks up every block of 1.12.2 there, by the name it has
+since 1.13, and writes `assets/vs2port/block_weights.json`. As in VS2, slabs, fences and so on have a weight of their own, a
+block without one weighs 1000 kg, and leaves can't be bumped into. Fences and other blocks that change shape with their neighbors use
+their unconnected shape for now.
+
+To change weights, put files into `config/vs2port/vs_mass`. They look like VS2's, except that a block can have a state:
+
+```json
+[
+  {"block": "minecraft:stone[variant=granite]", "mass": 2600, "friction": 0.6},
+  {"tag": "minecraft:planks", "mass": 400}
+]
+```
+
+They come before what addons set with `ShipApi.setBlockWeight`, and that comes before our own file. Tags only work for blocks that
+have no entry by name. See `BlockWeights.tagsOf` for the ones it knows. Ships keep the weight they were saved with until
+`/vs remass @v`.
 
 ## Testing in game
 

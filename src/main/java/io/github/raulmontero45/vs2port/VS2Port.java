@@ -55,6 +55,7 @@ public class VS2Port {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new ShipCommand());
+        event.registerServerCommand(new VsCommand());
     }
 
     @Mod.EventHandler

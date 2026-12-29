@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import java.util.Queue;
@@ -8,8 +9,10 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /** Explosions push ships. Translated from VS2's MixinExplosion. */
@@ -52,6 +55,11 @@ public final class ShipExplosions {
             double distanceMult = Math.max(0.5, 1 - size / force.distance(at));
             double powerMult = Math.max(0.1, size / 4);
             force.sub(at).normalize().mul(-VS2Config.explosionBlastForce * distanceMult * powerMult);
+            // What broke off gets its own push, before this one
+            if (ShipSplitter.isOn()) CoreManager.ships().getSplitter().split((WorldServer) world, (ServerShip) ship, part -> {
+                Vector3d onPart = part.getWorldToShip().transformPosition(ship.getShipToWorld().transformPosition(new Vector3d(at)));
+                if (force.isFinite()) PUSHES.add(new Push(part.getId(), part.getChunkClaimDimension(), force, onPart));
+            });
             if (force.isFinite()) PUSHES.add(new Push(ship.getId(), ship.getChunkClaimDimension(), force, at));
         }
     }

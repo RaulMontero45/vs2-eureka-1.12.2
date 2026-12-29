@@ -11,7 +11,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 /** Heavy, and lighter with a redstone signal. Translated from Eureka's BallastBlock (Apache-2.0). */
-public final class BallastBlock extends Block {
+public final class BallastBlock extends Block implements EurekaApi.SignalControlled {
 
     private static final PropertyInteger POWER = BlockRedstoneWire.POWER;
     public static final BallastBlock INSTANCE = new BallastBlock();
@@ -32,8 +32,12 @@ public final class BallastBlock extends Block {
     @Override
     @SuppressWarnings("deprecation")
     public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (world.isRemote) return;
-        int signal = world.getRedstonePowerFromNeighbors(pos);
+        if (!world.isRemote) updateSignal(state, world, pos);
+    }
+
+    @Override
+    public void updateSignal(IBlockState state, World world, BlockPos pos) {
+        int signal = EurekaApi.getSignal(world, pos);
         if (signal != state.getValue(POWER)) world.setBlockState(pos, state.withProperty(POWER, signal), 2);
     }
 

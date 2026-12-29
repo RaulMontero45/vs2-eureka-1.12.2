@@ -25,9 +25,9 @@ import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.wrapper.SidedInvWrapper;
 
 /**
- * Burns fuel into heat, and turns heat into power for the ship. Translated from Eureka's EngineBlockEntity (Apache-2.0), without the parts that only other mods' engines use.
+ * Burns fuel into heat, and turns heat into power for the ship. Translated from Eureka's EngineBlockEntity (Apache-2.0). Other mods can extend it.
  */
-public final class EngineTile extends TileEntity implements ITickable, ISidedInventory, IFluidHandler {
+public class EngineTile extends TileEntity implements ITickable, ISidedInventory, IFluidHandler {
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private int heatLevel;
@@ -37,6 +37,9 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
     private float heat;
     /** Part of a tick that liquid fuel didn't add up to yet. */
     private float fluidFuelRemainder;
+
+    /** For other mods' engines. */
+    protected EngineStats getStats() { return EngineStats.DEFAULT; }
 
     public int getHeatLevel() { return heatLevel; }
     public int getFuelLeft() { return fuelLeft; }
@@ -54,7 +57,7 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
             if (fuelLeft > 0) {
                 boolean heating = heat <= maxEffectiveFuel;
                 if (heating || !EurekaConfig.engineFuelSaving) fuelLeft--;
-                if (heating) heat += (100 * EurekaConfig.engineHeatChangeExponent - heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatGain;
+                if (heating) heat += (100 * EurekaConfig.engineHeatChangeExponent - heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatGain * getStats().heatGainMultiplier();
                 if (!items.get(0).isEmpty() && lastFuelValue <= EurekaConfig.engineMinCapacity - fuelLeft) consumeFuel();
             } else {
                 consumeFuel();
@@ -71,8 +74,9 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
         if (control != null) {
             // Full power already a bit below full heat, so that the speed doesn't flicker
             double share = heat < maxEffectiveFuel ? heat / 100 : 1;
-            control.addPower(EurekaConfig.enginePowerLinearMin + (EurekaConfig.enginePowerLinear - EurekaConfig.enginePowerLinearMin) * share,
-                EurekaConfig.enginePowerAngularMin + (EurekaConfig.enginePowerAngular - EurekaConfig.enginePowerAngularMin) * share);
+            double power = getStats().powerMultiplier();
+            control.addPower((EurekaConfig.enginePowerLinearMin + (EurekaConfig.enginePowerLinear - EurekaConfig.enginePowerLinearMin) * share) * power,
+                (EurekaConfig.enginePowerAngularMin + (EurekaConfig.enginePowerAngular - EurekaConfig.enginePowerAngularMin) * share) * power);
         }
         heat = Math.max(heat - (heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatLoss, 0);
         // The world only saves what it is told has changed
@@ -81,7 +85,7 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
 
     private void consumeFuel() {
         ItemStack fuel = items.get(0);
-        int value = (int) (TileEntityFurnace.getItemBurnTime(fuel) * EurekaConfig.engineFuelMultiplier);
+        int value = (int) (TileEntityFurnace.getItemBurnTime(fuel) * EurekaConfig.engineFuelMultiplier * getStats().fuelMultiplier());
         if (value <= 0) return;
         lastFuelValue = value;
         // Wait until there is room for it
@@ -155,9 +159,9 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
 
     // Liquid fuel from other mods' pipes burns as long as a bucket of it would
 
-    private static float ticksPerMillibucket(FluidStack fluid) {
+    private float ticksPerMillibucket(FluidStack fluid) {
         ItemStack bucket = FluidUtil.getFilledBucket(new FluidStack(fluid.getFluid(), 1000));
-        return bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * EurekaConfig.engineFuelMultiplier;
+        return bucket.isEmpty() ? 0 : TileEntityFurnace.getItemBurnTime(bucket) / 1000F * EurekaConfig.engineFuelMultiplier * getStats().fuelMultiplier();
     }
 
     @Override
@@ -179,9 +183,9 @@ public final class EngineTile extends TileEntity implements ITickable, ISidedInv
 
     @Override public FluidStack drain(FluidStack fluid, boolean really) { return null; }
     @Override public FluidStack drain(int amount, boolean really) { return null; }
-    @Override public IFluidTankProperties[] getTankProperties() { return new IFluidTankProperties[] {FUEL_INTAKE}; }
+    @Override public IFluidTankProperties[] getTankProperties() { return new IFluidTankProperties[] {fuelIntake}; }
 
-    private static final IFluidTankProperties FUEL_INTAKE = new FluidTankProperties(null, 1000, true, false) {
+    private final IFluidTankProperties fuelIntake = new FluidTankProperties(null, 1000, true, false) {
         @Override public boolean canFillFluidType(FluidStack fluid) { return fluid != null && fluid.tag == null && ticksPerMillibucket(fluid) > 0; }
     };
 

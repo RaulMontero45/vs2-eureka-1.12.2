@@ -12,7 +12,7 @@ import org.valkyrienskies.core.api.ships.PhysShip;
 /**
  * How one ship is steered. A translation of EurekaShipControl and Stabilize from Eureka, by the Valkyrien Skies team
  * (https://github.com/ValkyrienSkies/Eureka, Apache-2.0), with its settings in EurekaConfig. Changed: written in
- * Java, and without control by redstone or other mods.
+ * Java, ships turn the short way when they align, and cruising follows counted key presses.
  */
 final class EurekaControl {
 
@@ -21,7 +21,7 @@ final class EurekaControl {
     private static final double GRAVITY = -10;
 
     /** What the player at the helm wants, each from -1 to 1. */
-    record Input(EnumFacing ahead, int forward, int left, int up, boolean sprint, boolean cruise, int cruises) {
+    record Input(EnumFacing ahead, float forward, float left, float up, boolean sprint, boolean cruise, int cruises) {
         /** The cruise key itself doesn't count as a changed wish. */
         boolean sameWish(Input other) {
             return other != null && ahead == other.ahead && forward == other.forward && left == other.left && up == other.up && sprint == other.sprint;
@@ -55,17 +55,27 @@ final class EurekaControl {
     /** What the player last read about cruising. */
     boolean toldCruising;
 
+    // Steering by other mods' blocks, collected during each tick
+    private Input pendingExternal;
+    private double pendingVerticalSum;
+    private int pendingVerticalCount;
+    private volatile Input external;
+    /** Null when no block asks for a height change. */
+    private volatile Double verticalVelocity;
+
     // Changed by the physics thread
     volatile boolean cruising;
     volatile Input control;
     private int cruisesSeen;
     private double oldSpeed;
     private volatile double angleUntilAligned;
+    private volatile Vector3dc positionUntilAligned = new Vector3d();
     private volatile int disassemblingTime;
     private boolean holding;
 
     boolean isEmpty() { return helms <= 0 && balloons <= 0 && floaters <= 0 && anchors <= 0; }
-    boolean canDisassemble() { return disassembling && disassemblingTime > 0 && (Math.abs(angleUntilAligned) < DISASSEMBLE_THRESHOLD || disassemblingTime > EurekaConfig.disassemblingTimeUntilForced); }
+    boolean canDisassemble(Vector3dc position) { return disassembling && disassemblingTime > 0 && (Math.abs(angleUntilAligned) < DISASSEMBLE_THRESHOLD
+        && positionUntilAligned.distanceSquared(position) < 4 || disassemblingTime > EurekaConfig.disassemblingTimeUntilForced); }
 
     void addPower(double linear, double angular) {
         powerLinear += linear;
@@ -78,6 +88,43 @@ final class EurekaControl {
         extraForceAngular = powerAngular;
         powerLinear = 0;
         powerAngular = 0;
+        Input pending = pendingExternal;
+        external = pending == null ? null
+            : new Input(pending.ahead, limit(pending.forward), limit(pending.left), limit(pending.up), false, false, 0);
+        pendingExternal = null;
+        verticalVelocity = pendingVerticalCount > 0 ? pendingVerticalSum / pendingVerticalCount : null;
+        pendingVerticalSum = 0;
+        pendingVerticalCount = 0;
+    }
+
+    private static float limit(float value) { return Math.max(-1, Math.min(1, value)); }
+
+    /** Several in one tick are added up, and only limited at its end, so that their order doesn't matter. */
+    void submitExternalControl(EnumFacing facing, float forward, float left, float up) {
+        float f = limit(forward);
+        float l = limit(left);
+        Input before = pendingExternal;
+        if (before == null) {
+            pendingExternal = new Input(facing, f, l, limit(up), false, false, 0);
+            return;
+        }
+        EnumFacing to = before.ahead;
+        if (facing != to && facing.getAxis().isHorizontal() && to.getAxis().isHorizontal()) {
+            // Turn it into the first one's direction
+            EnumFacing fromLeft = facing.rotateYCCW();
+            EnumFacing toLeft = to.rotateYCCW();
+            float x = f * facing.getXOffset() + l * fromLeft.getXOffset();
+            float z = f * facing.getZOffset() + l * fromLeft.getZOffset();
+            f = x * to.getXOffset() + z * to.getZOffset();
+            l = x * toLeft.getXOffset() + z * toLeft.getZOffset();
+        }
+        pendingExternal = new Input(to, before.forward + f, before.left + l, before.up + limit(up), false, false, 0);
+    }
+
+    void submitVerticalVelocity(double velocity) {
+        if (!Double.isFinite(velocity)) return;
+        pendingVerticalSum += velocity;
+        pendingVerticalCount++;
     }
 
     void physTick(PhysShip ship) {
@@ -118,6 +165,9 @@ final class EurekaControl {
         if (wanted != null) {
             updateCruise(wanted);
             if (!cruising) control = wanted;
+        } else if (external != null) {
+            control = external;
+            cruising = false;
         } else if (!cruising) {
             control = null;
             oldSpeed = 0;
@@ -130,6 +180,11 @@ final class EurekaControl {
             // How much of the ship's weight the balloons carry
             force(ship, forwardForce(ship, current, Math.min(1, balloonForce / (mass * -GRAVITY))));
             upward = upwardSpeed(current, mass);
+        }
+        // Only when nobody asks to go up or down
+        Double height = verticalVelocity;
+        if (height != null && upward == 0) {
+            upward = clamp(height, -EurekaConfig.baseImpulseDescendRate, EurekaConfig.baseImpulseElevationRate + EurekaConfig.balloonElevationMaxSpeed);
         }
         double lift = Math.min(balloonForce, Math.max(idealUpwardForce(upward, velocity.y(), mass), 0));
         force(ship, new Vector3d(0, lift - velocity.y() * mass, 0));
@@ -149,7 +204,14 @@ final class EurekaControl {
         int target = (int) Math.floor(turned.angle / (Math.PI / 2) + 4.5) % 4;
         double angle = target * (Math.PI / 2) - turned.angle;
         angleUntilAligned = angle;
-        disassemblingTime = disassembling ? disassemblingTime + 1 : 0;
+        if (disassembling) {
+            Vector3dc position = ship.getTransform().getPositionInWorld();
+            positionUntilAligned = position.floor(new Vector3d());
+            force(ship, position.sub(positionUntilAligned, new Vector3d()));
+            disassemblingTime++;
+        } else {
+            disassemblingTime = 0;
+        }
         if (!aligning || Math.abs(angle) <= ALIGN_THRESHOLD) return;
         if (Math.abs(angle) < 0.3) angle = Math.copySign(0.3, angle);
         ship.applyWorldTorque(ship.getMomentOfInertia().transform(new Vector3d(turned.x, turned.y, turned.z).mul(-angle * EurekaConfig.stabilizationSpeed)));
@@ -219,7 +281,8 @@ final class EurekaControl {
         double boost = Math.max((power - EurekaConfig.enginePowerLinear * EurekaConfig.engineBoostOffset) * EurekaConfig.engineBoost, 0);
         boost = power + boost + boost * boost * EurekaConfig.engineBoostExponentialPower;
         // Engines only push what floats, in the air or in the water
-        double waterFactor = Math.min(1, ship.getLiquidOverlap() / EurekaConfig.waterContactRequiredForNonFlyingShipEngine);
+        double required = EurekaConfig.waterContactRequiredForNonFlyingShipEngine;
+        double waterFactor = required <= 0 ? 1 : Math.min(1, ship.getLiquidOverlap() / required);
         boost *= liftFraction + (1 - liftFraction) * waterFactor;
         return smoothingATanMax(oldSpeed < 0 ? EurekaConfig.maxReverseSpeedFromEngines : EurekaConfig.maxSpeedFromEngines, boost / scaledMass * oldSpeed);
     }

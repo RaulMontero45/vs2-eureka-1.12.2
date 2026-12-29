@@ -120,7 +120,7 @@ final class ShipTest {
         for (BlockPos pos : BlockPos.getAllInBox(middle.add(-1, 0, -1), middle.add(1, 1, 1))) check(world.isAirBlock(pos), "the raft left the world");
         check(inWorld(raft, raftHome).distance(middle.getX() + 0.5, middle.getY() + 0.5, middle.getZ() + 0.5) < 0.01,
             "the raft appears where it was built, not at " + inWorld(raft, raftHome));
-        near(raft.getInertiaData().getMass(), 9 * 500 + 1000 * 0.669921875 + 375 + 800 + 5, 1, "weight of the raft");
+        near(raft.getInertiaData().getMass(), 9 * 500 + 1000 + 375 + 800 + 5, 1, "weight of the raft");
         List<EntityItem> spilled = world.getEntitiesWithinAABB(EntityItem.class, new AxisAlignedBB(middle).grow(8));
         check(spilled.isEmpty(), "nothing dropped as an item: " + spilled);
         checkRaft();

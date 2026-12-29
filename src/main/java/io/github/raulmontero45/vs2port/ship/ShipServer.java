@@ -20,11 +20,13 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.LevelYRange;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.world.VsiPipeline;
 import org.valkyrienskies.core.internal.world.VsiPlayer;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
+import org.valkyrienskies.core.internal.world.VsiShipWorld;
 import org.valkyrienskies.core.internal.world.chunks.VsiChunkUnwatchTask;
 import org.valkyrienskies.core.internal.world.chunks.VsiChunkWatchTask;
 import org.valkyrienskies.core.internal.world.chunks.VsiChunkWatchTasks;
@@ -34,9 +36,14 @@ import org.valkyrienskies.core.internal.world.chunks.VsiTerrainUpdate;
 public final class ShipServer {
 
     public static final LevelYRange Y_RANGE = new LevelYRange(0, 255);
-    public static final double SEA_LEVEL = 63;
-    /** Where the air ends, from VS2. */
-    public static final double ATMOSPHERE_TOP = 962;
+
+    /** The end of the air, and the sea level. From VS2's vs_dimension_parameters, or its defaults for other dimensions. */
+    public static void addDimension(VsiShipWorld ships, World world) {
+        int dimension = world.provider.getDimension();
+        double top = dimension == 0 ? 2000 : dimension == -1 ? 256 : dimension == 1 ? -1 : 962;
+        double sea = dimension == 0 ? 62 : dimension == -1 ? 31 : dimension == 1 ? 0 : 63;
+        ships.addDimension(dimensionId(world), Y_RANGE, new Vector3d(0, -10, 0), sea, top);
+    }
 
     private final VsiCore core;
     private final BlockPhysics blocks;
@@ -47,6 +54,9 @@ public final class ShipServer {
     private final Map<String, WorldTerrain> worlds = new HashMap<>();
     private final Set<String> dimensions = new HashSet<>();
     private final NewShips newShips = new NewShips();
+    private final ShipSplitter splitter;
+    /** Ships whose closed rooms may have changed. */
+    private final Set<Long> airChanged = new HashSet<>();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
 
     public ShipServer(VsiCore core, BlockPhysics blocks, WorldServer overworld) {
@@ -57,6 +67,7 @@ public final class ShipServer {
         // On a client the core starts paused, so that ships can freeze when the player pauses the game
         pipeline.setArePhysicsRunning(true);
         ships = pipeline.getShipWorld();
+        splitter = new ShipSplitter(ships);
         if (pipeline.isUsingDummyPhysics()) VS2Port.LOGGER.error("The physics engine did not load, so ships won't move");
     }
 
@@ -68,9 +79,13 @@ public final class ShipServer {
     void delete(ServerShip ship) {
         core.deleteShips(ships, List.of(ship));
         drivers.remove(ship.getId());
+        splitter.forget(ship.getId());
     }
 
     public VsiServerShipWorld getShips() { return ships; }
+    public MinecraftServer getServer() { return server; }
+    public VsiPipeline getPipeline() { return pipeline; }
+    public ShipSplitter getSplitter() { return splitter; }
 
     /** May be called from any thread. */
     public void setPaused(boolean paused) {
@@ -79,7 +94,7 @@ public final class ShipServer {
 
     public void worldLoaded(WorldServer world) {
         String id = dimensionId(world);
-        if (dimensions.add(id)) ships.addDimension(id, Y_RANGE, new Vector3d(0, -10, 0), SEA_LEVEL, ATMOSPHERE_TOP);
+        if (dimensions.add(id)) addDimension(ships, world);
         worlds.put(id, new WorldTerrain(core, blocks, world));
     }
 
@@ -116,7 +131,13 @@ public final class ShipServer {
         BlockPhysics.Info now = blocks.get(after);
         if (old.type == now.type && old.mass == now.mass) return;
         ships.onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimensionId(world), old.type, now.type, old.mass, now.mass);
-        if (VS2Config.enableConnectivity && old.type != now.type && terrain != null && core.isChunkInShipyard(chunkX, chunkZ)) terrain.changed.add(pos);
+        if (VS2Config.enableConnectivity && old.type != now.type && terrain != null && core.isChunkInShipyard(chunkX, chunkZ)) {
+            terrain.changed.add(pos);
+            Ship ship = Ships.owning(world, pos);
+            if (ship == null) return;
+            splitter.queue(ship.getId());
+            if (VS2Config.enablePocketBuoyancy) airChanged.add(ship.getId());
+        }
     }
 
     /** May be called from any thread. Respawning gives a player a new entity, and then also a new wrapper. */
@@ -170,6 +191,12 @@ public final class ShipServer {
             }
         }
         ships.setExecutedChunkWatchTasks(watched, unwatched);
+        for (long id : airChanged) {
+            ServerShip ship = ships.getLoadedShips().getById(id);
+            if (ship != null) AirPockets.update(ships, ship);
+        }
+        airChanged.clear();
+        if (ShipSplitter.isOn()) splitter.tick(worlds);
         pipeline.postTickGame();
         newShips.tick(server.getTickCounter());
         for (WorldTerrain terrain : worlds.values()) ShipDragger.carryAll(terrain.world);
@@ -180,6 +207,7 @@ public final class ShipServer {
     public void stop() {
         NewShips.forget();
         ShipExplosions.forget();
+        AirPockets.forget();
         pipeline.setDeleteResources(true);
         pipeline.setArePhysicsRunning(true);
     }

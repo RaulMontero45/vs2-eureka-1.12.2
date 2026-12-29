@@ -1,21 +1,19 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import io.github.raulmontero45.vs2port.VS2Config;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.init.Blocks;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import org.joml.Vector3d;
@@ -28,7 +26,7 @@ import org.valkyrienskies.core.internal.world.chunks.VsiBlockType;
 
 /**
  * Tells vs-core the shape, weight and friction of every block in the game, mods included.
- * The numbers are those of VS2, but chosen by material, because block names changed after 1.12.
+ * See {@link BlockWeights} for where the numbers come from.
  */
 public final class BlockPhysics {
 
@@ -43,70 +41,13 @@ public final class BlockPhysics {
         }
     }
 
-    private static final class Weight {
-        final double mass;
-        final double friction;
-        final double elasticity;
-
-        Weight(double mass, double friction, double elasticity) {
-            this.mass = mass;
-            this.friction = friction;
-            this.elasticity = elasticity;
-        }
-    }
-
     private static final int MAX_BOXES = 20;
     private static final EmptyWorld EMPTY_WORLD = new EmptyWorld();
     private static final AABBi FULL = new AABBi(0, 0, 0, 15, 15, 15);
-    private static final Weight DEFAULT = new Weight(VS2Config.defaultBlockMass, VS2Config.defaultBlockFriction, VS2Config.defaultBlockElasticity);
-    private static final Map<Material, Weight> BY_MATERIAL = new IdentityHashMap<>();
-    private static final Map<Block, Weight> BY_BLOCK = new IdentityHashMap<>();
-    /** Their weight is not reduced for their shape. */
-    private static final Set<Block> WHOLE_WEIGHT = new HashSet<>();
+    /** What addons set. */
+    private static final Map<Block, BlockWeights.Weight> BY_BLOCK = new IdentityHashMap<>();
     /** For blocks that get heavier and lighter. */
     private static final Map<Block, ToDoubleFunction<IBlockState>> BY_STATE = new HashMap<>();
-
-    static {
-        material(1250, 0.6, 0.3, Material.GRASS, Material.GROUND, Material.TNT);
-        material(500, 0.5, 0.3, Material.WOOD);
-        material(2500, 0.6, 0.3, Material.ROCK, Material.PISTON);
-        material(7850, 0.2, 0.3, Material.IRON);
-        material(7000, 0.2, 0.3, Material.ANVIL);
-        material(200, 0.5, 0.15, Material.LEAVES);
-        material(10, 0.5, 0.3, Material.PLANTS);
-        material(20, 0.5, 0.3, Material.VINE);
-        material(150, 0.6, 0.2, Material.SPONGE);
-        material(500, 0.6, 0.5, Material.CLOTH);
-        material(20, 0.6, 0.05, Material.CARPET);
-        material(1500, 0.4, 0.3, Material.SAND, Material.CLAY);
-        material(5, 0.5, 0.3, Material.CIRCUITS);
-        material(2000, 0.2, 0.3, Material.GLASS);
-        material(1000, 0.7, 0.3, Material.REDSTONE_LIGHT);
-        material(800, 0.05, 0.3, Material.ICE);
-        material(900, 0.02, 0.3, Material.PACKED_ICE);
-        material(25, 0.2, 0.3, Material.SNOW);
-        material(250, 0.2, 0.3, Material.CRAFTED_SNOW);
-        material(600, 0.5, 0.3, Material.CACTUS);
-        material(800, 0.3, 0.3, Material.GOURD);
-        material(50, 0.1, 0.3, Material.CAKE);
-        material(0.1, 0.5, 0.3, Material.FIRE, Material.PORTAL, Material.BARRIER, Material.STRUCTURE_VOID);
-        material(0.1, 1.0, 0.3, Material.WEB);
-
-        block(5000, 0.8, 0.3, Blocks.OBSIDIAN);
-        block(19300, 0.2, 0.3, Blocks.GOLD_BLOCK);
-        block(800, 0.6, 0.3, Blocks.LOG, Blocks.LOG2);
-        block(800, 0.5, 0.3, Blocks.BOOKSHELF);
-        block(1000, 0.4, 0.3, Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.NETHERRACK);
-        block(2800, 0.5, 0.3, Blocks.FURNACE, Blocks.LIT_FURNACE);
-        block(2400, 0.8, 0.3, Blocks.COBBLESTONE);
-        block(2000, 0.6, 0.3, Blocks.BRICK_BLOCK);
-        block(1000, 0.6, 0.3, Blocks.END_STONE);
-        block(1500, 0.7, 0.3, Blocks.GRAVEL);
-        block(3000, 0.4, 0.3, Blocks.REDSTONE_BLOCK);
-        block(3000, 0.8, 0.3, Blocks.BEDROCK);
-        block(500, 1.0, 1.0, Blocks.SLIME_BLOCK);
-        block(200, 0.6, 0.3, Blocks.HAY_BLOCK);
-    }
 
     private final VsiCore core;
     private final Map<IBlockState, Info> infos = new IdentityHashMap<>();
@@ -114,8 +55,11 @@ public final class BlockPhysics {
     private final Info air;
 
     /** Registers every block state with the core. The game must have finished registering its blocks. */
-    public BlockPhysics(VsiCore core) {
+    public BlockPhysics(VsiCore core, Path customWeights) {
         this.core = core;
+        BlockWeights builtIn = BlockWeights.builtIn();
+        BlockWeights custom = BlockWeights.custom(customWeights);
+        BlockWeights.Weight unknown = new BlockWeights.Weight(VS2Config.defaultBlockMass, VS2Config.defaultBlockFriction, VS2Config.defaultBlockElasticity, false);
         // Many block states behave the same, so the core only gets each distinct behavior once
         Map<List<Object>, VsiBlockState> distinct = new HashMap<>();
         Map<IBlockState, VsiBlockState> states = new IdentityHashMap<>();
@@ -123,18 +67,21 @@ public final class BlockPhysics {
         for (Block block : Block.REGISTRY) {
             for (IBlockState state : block.getBlockState().getValidStates()) {
                 if (state.getMaterial() == Material.AIR) continue;
-                Weight weight = BY_BLOCK.getOrDefault(block, BY_MATERIAL.getOrDefault(state.getMaterial(), DEFAULT));
+                BlockWeights.Weight chosen = custom.find(state);
+                boolean byState = chosen == null && BY_STATE.containsKey(block);
+                if (chosen == null) chosen = BY_BLOCK.get(block);
+                if (chosen == null) chosen = builtIn.find(state);
+                BlockWeights.Weight weight = chosen != null ? chosen : unknown;
                 if (state.getMaterial().isLiquid()) {
                     boolean lava = state.getMaterial() == Material.LAVA;
                     int top = liquidTop(state);
                     states.put(state, distinct.computeIfAbsent(List.of(lava, top), key -> liquid(lava, top)));
-                    masses.put(state, weight.mass);
+                    masses.put(state, weight.mass());
                 } else {
-                    List<AABBic> boxes = boxes(state);
-                    states.put(state, distinct.computeIfAbsent(List.of(boxes, weight.friction, weight.elasticity),
+                    List<AABBic> boxes = weight.noCollision() ? List.of() : boxes(state);
+                    states.put(state, distinct.computeIfAbsent(List.of(boxes, weight.friction(), weight.elasticity()),
                         key -> solid(boxes, weight)));
-                    masses.put(state, BY_STATE.containsKey(block) ? BY_STATE.get(block).applyAsDouble(state)
-                        : WHOLE_WEIGHT.contains(block) ? weight.mass : weight.mass * filledShare(boxes));
+                    masses.put(state, byState ? BY_STATE.get(block).applyAsDouble(state) : weight.mass());
                 }
             }
         }
@@ -146,12 +93,11 @@ public final class BlockPhysics {
     }
 
     public static void setWeight(Block block, double mass, double friction, double elasticity) {
-        BY_BLOCK.put(block, new Weight(mass, friction, elasticity));
-        WHOLE_WEIGHT.add(block);
+        BY_BLOCK.put(block, new BlockWeights.Weight(mass, friction, elasticity, false));
     }
 
     public static void setWeight(Block block, ToDoubleFunction<IBlockState> mass, double friction, double elasticity) {
-        BY_BLOCK.put(block, new Weight(0, friction, elasticity));
+        BY_BLOCK.put(block, new BlockWeights.Weight(0, friction, elasticity, false));
         BY_STATE.put(block, mass);
     }
 
@@ -163,13 +109,13 @@ public final class BlockPhysics {
         return info != null ? info : air;
     }
 
-    private VsiBlockState solid(List<AABBic> boxes, Weight weight) {
+    private VsiBlockState solid(List<AABBic> boxes, BlockWeights.Weight weight) {
         BoxesBlockShape shape = shapes.computeIfAbsent(boxes, key -> {
             BoxesBlockShape made = core.getSolidShapeUtils().generateShapeFromBoxes(new ArrayList<>(key));
             return made != null ? made : core.getSolidShapeUtils().generateShapeFromBoxes(new ArrayList<>(List.of(FULL)));
         });
         return new VsiBlockState(core.newSolidStateBuilder().shape(shape)
-            .friction(weight.friction).elasticity(weight.elasticity).hardness(1.0).build(), null);
+            .friction(weight.friction()).elasticity(weight.elasticity()).hardness(1.0).build(), null);
     }
 
     private VsiBlockState liquid(boolean lava, int top) {
@@ -212,28 +158,4 @@ public final class BlockPhysics {
 
     private static int from(double edge) { return Math.max(0, (int) Math.round(edge * 16)); }
     private static int to(double edge) { return Math.min(15, (int) Math.round(edge * 16) - 1); }
-
-    /** Slabs weigh half a block, and so on. Things without a shape, such as torches, already have their own weight. */
-    private static double filledShare(List<AABBic> boxes) {
-        if (boxes.isEmpty()) return 1;
-        boolean[] filled = new boolean[4096];
-        int count = 0;
-        for (AABBic box : boxes)
-            for (int x = box.minX(); x <= box.maxX(); x++)
-                for (int y = box.minY(); y <= box.maxY(); y++)
-                    for (int z = box.minZ(); z <= box.maxZ(); z++) {
-                        int index = x << 8 | y << 4 | z;
-                        if (!filled[index]) count++;
-                        filled[index] = true;
-                    }
-        return count / 4096.0;
-    }
-
-    private static void material(double mass, double friction, double elasticity, Material... materials) {
-        for (Material material : materials) BY_MATERIAL.put(material, new Weight(mass, friction, elasticity));
-    }
-
-    private static void block(double mass, double friction, double elasticity, Block... blocks) {
-        for (Block block : blocks) BY_BLOCK.put(block, new Weight(mass, friction, elasticity));
-    }
 }

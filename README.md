@@ -48,6 +48,33 @@ two corners into one ship, up to 64 blocks on each side.
 `/vs2 unmake` turns the ship you look at back into blocks, and `/vs2 unmake <number>` does it for a ship from the list.
 The ship snaps to the nearest quarter turn. If other blocks are in the way, nothing happens and you are told where they are.
 
+VS2's own tools are in the creative tab "Valkyrien Skies":
+
+| Tool | What a click on a block does |
+|---|---|
+| Ship Creator, Mini Ship Creator | Makes a ship of that block, the second one at half the size |
+| Ship Assembler | Makes a ship of the 7 by 7 blocks around it, one block high |
+| Area Assembler | Makes a ship of everything between two clicks, also out of a part of another ship |
+| Connection Checker | Tells whether two blocks of a ship hold together. Needs `enableConnectivity` |
+| Ship Remover | Deletes the ship. While you sneak, its blocks drop as items |
+
+So is its command `/vs`. Choose ships by name, or with `@v` for all of them, `@v[id=5]` or `@v[slug=name,limit=1]`:
+
+| Command | What it does |
+|---|---|
+| `/vs get-ship` | Tells the name of the ship you look at |
+| `/vs teleport <ships> <x y z> [angles] [speed] [turning speed]` | Three numbers each |
+| `/vs scale <ship> <size>`, `/vs rename <ship> <name>` | |
+| `/vs set-static <ships> <true or false>` | Holds ships in place |
+| `/vs delete <ships> [true]` | With `true`, also deletes the blocks |
+| `/vs dry <ship>` | Removes water and lava inside |
+| `/vs remass <ships>` | Weighs all blocks again |
+| `/vs splitting <ships> <true or false>` | Whether they may break apart |
+| `/vs backend engine [krunch, physx or jolt]`, `/vs backend lodDetail [blocks]` | Settings of the physics |
+| `/vs get-air`, `/vs get-gravity` | |
+
+Items tell their weight while F3+H is on, and F3 shows data about the ship you look at.
+
 ### Steering with Eureka
 
 The blocks behave like in the original Eureka. They have their own creative tab, "VS Eureka", and the same recipes as
@@ -86,6 +113,33 @@ A ship below the water surface is full of water, also if it has no holes. That i
 dry, set both `enableConnectivity` and `enableClientConnectivity` in `vs2port.cfg` to `true`. A single hole lets the water
 in again. VS2 calls this experimental.
 
+VS2 can also let ships break apart: when you cut one in two, both parts become ships. As in VS2, that is experimental and off.
+Set both `enableConnectivity` and `enableSplitting` to `true` for it.
+
+### What is different from the originals
+
+The ports are translated from the source code of VS2 and Eureka, with their numbers. These parts are not the same.
+
+Missing from VS2:
+
+- The blocks for testing: chair, hinge, flap, wing, thruster and antigravity, and wings as a feature for other mods
+- The Physics Entity Creator, the Classic Area Assembler, and `/vs perf-test`
+- Ship names in Minecraft's own commands, such as `/tp @p @v`
+- The doppler effect, which changes the pitch of sounds from fast ships
+- Some events for other mods, and its support for specific mods, because those don't exist for 1.12.2
+- Settings for physics details that VS2 has and `vs2port.cfg` doesn't, and for looks, such as `fixBlockTinting`
+- Everything about things 1.12.2 doesn't have, such as bees, sculk and raids
+
+Different on purpose:
+
+- Turning a ship back into blocks is refused when blocks are in the way. Eureka replaces them.
+- Ships turn the short way when they align. Eureka sometimes turns them almost a full circle.
+- The Area Assembler takes at most 256 blocks on each side, because more can stop the game. VS2 has no limit.
+- `/vs2` is an addition. VS2 has no command that makes ships or turns them back.
+- Pigs and other mobs find the way around walls on turned ships a bit more often than in VS2.
+- VS2's tags don't exist in 1.12.2. For blocks of other mods, the kind of block and the ore dictionary decide which of VS2's weights
+  they get, or else VS2's default of 1000 kg. You can set your own, see [Block weights](docs/internals.md#block-weights).
+
 ### Known gaps
 
 - Playing together is tested with two people, on a dedicated server and in a world that is opened for others. A server
@@ -93,7 +147,8 @@ in again. VS2 calls this experimental.
 - The first player who joins an opened world may be sent away with "Can't serialize unregistered packet". Joining again
   works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
-  doesn't have those materials. So is what it adds for other mods.
+  doesn't have those materials.
+- Air pockets that lift a ship (`enablePocketBuoyancy`), and other physics engines than the default, are translated but not tested.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.

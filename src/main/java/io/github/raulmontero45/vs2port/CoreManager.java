@@ -15,6 +15,7 @@ import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.valkyrienskies.core.impl.api_impl.config.ConfigPhysicsBackendType;
 import org.valkyrienskies.core.impl.config.VSCoreConfig;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
@@ -24,15 +25,24 @@ public final class CoreManager {
 
     private static VsiCore core;
     private static BlockPhysics blocks;
+    private static Path customWeights;
     private static volatile ShipServer ships;
 
     private CoreManager() { }
 
     static void start(boolean client, Path configDir) {
+        customWeights = configDir.resolve("vs_mass");
         VSCoreConfig.Server settings = VSCoreConfig.SERVER;
         settings.getSp().setEnableConnectivity(VS2Config.enableConnectivity);
         settings.getSp().setEnableBlockEdgeConnectivity(VS2Config.enableBlockEdgeConnectivity);
         settings.getSp().setEnableBlockCornerConnectivity(VS2Config.enableBlockCornerConnectivity);
+        settings.getSp().setEnableSplitting(VS2Config.enableSplitting);
+        settings.getPhysics().setLodDetail(VS2Config.lodDetail);
+        try {
+            settings.getPhysics().setPhysicsBackend(ConfigPhysicsBackendType.valueOf(VS2Config.physicsBackend));
+        } catch (IllegalArgumentException e) {
+            VS2Port.LOGGER.error("There is no physicsBackend called {}, so {} is used", VS2Config.physicsBackend, settings.getPhysics().getPhysicsBackend());
+        }
         settings.getDs().setEnableDrag(VS2Config.enableDrag);
         settings.getDs().setEnableLift(VS2Config.enableLift);
         settings.getDs().setDragCoefficient(VS2Config.dragCoefficient);
@@ -47,6 +57,7 @@ public final class CoreManager {
         MinecraftForge.EVENT_BUS.register(new CoreManager());
         VS2Port.LOGGER.info("vs-core started ({})", core.getClass().getName());
         Network.register();
+        ShipItems.register();
         if (client) ClientEvents.register(core);
     }
 
@@ -55,7 +66,7 @@ public final class CoreManager {
     /** The first call must not come before all blocks exist. */
     public static synchronized BlockPhysics blocks() {
         if (blocks == null) {
-            blocks = new BlockPhysics(core);
+            blocks = new BlockPhysics(core, customWeights);
             VS2Port.LOGGER.info("Told vs-core about {} block states", blocks.size());
         }
         return blocks;

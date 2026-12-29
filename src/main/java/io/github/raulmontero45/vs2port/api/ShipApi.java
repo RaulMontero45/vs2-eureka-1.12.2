@@ -74,10 +74,11 @@ public final class ShipApi {
     public static Vec3d toShip(Ship ship, Vec3d place) { return Ships.transform(ship.getWorldToShip(), place); }
 
     /**
-     * Turns these blocks into one ship, except for air and liquids. They don't have to touch each other. Server side.
+     * Turns these blocks into one ship, except for air, bedrock, portals and the like. They don't have to touch each other, and may be
+     * part of another ship, which then loses them. Server side.
      *
      * @return null if no blocks are left
-     * @throws IllegalArgumentException if they are too far apart or already on a ship; the message is fit for players
+     * @throws IllegalArgumentException if they are too far apart or not all on the same ship; the message is fit for players
      */
     public static Ship makeShip(World world, Collection<BlockPos> blocks) {
         return ShipBuilder.build(CoreManager.ships().getShips(), (WorldServer) world, blocks);
@@ -103,7 +104,7 @@ public final class ShipApi {
         return ships == null ? List.of() : ships.getShips().getAllShips();
     }
 
-    /** Call before a world opens. {@code kilograms} is for the whole block, whatever its shape. */
+    /** Call before a world opens. Files in config/vs2port/vs_mass come first. */
     public static void setBlockWeight(Block block, double kilograms, double friction, double elasticity) {
         BlockPhysics.setWeight(block, kilograms, friction, elasticity);
     }

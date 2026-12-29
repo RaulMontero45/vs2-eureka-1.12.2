@@ -8,7 +8,7 @@ says what it does and on which side it works. It is still early, so it may chang
 
 Start from [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate) and put the VS2 port's jar from the
 [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases) into `libs`. You need
-version `0.2.0-alpha` or later. Then add this to `build.gradle`:
+version `0.5.0-alpha` or later. Then add this to `build.gradle`:
 
 ```groovy
 repositories {
@@ -80,5 +80,12 @@ public class ShipStick {
 - **What blocks make appears at the ship by itself**: sounds, particles, and entities such as dropped items. Make them at
   the block's own position in the shipyard, like in any other mod.
 
-Not there yet, compared to VS2: events around drawing a ship, block entities that get physics ticks by themselves, and
-setting block weights with JSON files. Use `ShipApi.setBlockWeight` instead of the last one.
+Not there yet, compared to VS2: events around drawing a ship, and block entities that get physics
+ticks by themselves.
+
+## Addons of Eureka
+
+[`EurekaApi`](../eureka/src/main/java/io/github/raulmontero45/eurekaport/EurekaApi.java) is translated from Eureka's own API. Your
+blocks can give a ship engine power, steer it, ask for a height change, or change the redstone signal that floaters and
+ballast see. For an engine of your own, extend `EngineTile` and return your `EngineStats` from `getStats`. How much engine
+power arrives, and engines of other mods, are not tested. The rest is.

@@ -24,7 +24,7 @@ public final class HelmTile extends TileEntity implements ITickable {
         if (world.isRemote || disassembler == null) return;
         EurekaControl control = control();
         if (control == null || !control.disassembling) disassembler = null;
-        else if (control.canDisassemble()) finish(control);
+        else if (control.canDisassemble(ShipApi.shipAt(world, pos).getTransform().getPositionInWorld())) finish(control);
     }
 
     void assemble(EntityPlayer player) {
