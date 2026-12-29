@@ -153,7 +153,8 @@ steady on a moving ship, the server tells players where on the ship they stand (
 the server. While an entity has a spot, its normal position packets are ignored. VS2 does the same.
 
 Mobs plan in the world's own block grid. `ShipPaths` lets each cell of it count as the ship block at its middle, if the
-world has nothing there. The mixins for `WalkNodeProcessor`, `PathNavigate` and so on ask it.
+world has nothing there. The mixins for `WalkNodeProcessor`, `PathNavigate` and so on ask it. VS2 looks at a corner of the
+cell and then at the blocks around it. In `MobTest`, 2 of 24 pigs found around a wall that way, and 7 of 24 with the middle.
 
 While ship blocks near an entity are still being loaded, the entity doesn't move at all, or it would fall through.
 

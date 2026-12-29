@@ -98,8 +98,8 @@ in again. VS2 calls this experimental.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.
 - Turning a very big ship back into blocks high above the ground can freeze the game for a few seconds.
-- Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned or tilted, they may take a
-  wrong step.
+- Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned by 15 degrees or more, most of
+  them get stuck at walls instead of walking around. VS2 looks for the way in the same manner.
 
 ### Forgelin
 
