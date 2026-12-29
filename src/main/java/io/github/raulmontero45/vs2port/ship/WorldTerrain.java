@@ -1,5 +1,12 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.api.WingBlock;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.Wing;
+import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import io.github.raulmontero45.vs2port.mixin.PlayerChunkMapInvoker;
 import java.util.ArrayList;
@@ -32,6 +39,10 @@ public final class WorldTerrain {
     private final Set<Long> known = new HashSet<>();
     private final Set<Long> waiting = new LinkedHashSet<>();
     private final Set<Long> gone = new LinkedHashSet<>();
+    /** Ship chunks that the core has just been told about. */
+    final Set<ChunkPos> shipChunks = new HashSet<>();
+    /** Places where a wing came or went. */
+    final Set<BlockPos> wings = new HashSet<>();
     /** Ship chunks that the core wants loaded. */
     private final Set<Long> wanted = new HashSet<>();
 
@@ -106,8 +117,35 @@ public final class WorldTerrain {
             if (chunk == null) continue;
             known.add(key);
             addChunk(core, blocks, chunk, updates);
+            if (core.isChunkInShipyard(x(key), z(key))) findWings(chunk);
         }
         return updates;
+    }
+
+    private void findWings(Chunk chunk) {
+        shipChunks.add(new ChunkPos(chunk.x, chunk.z));
+        for (ExtendedBlockStorage storage : chunk.getBlockStorageArray()) {
+            if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) continue;
+            for (int i = 0; i < 4096; i++) {
+                if (storage.get(i & 15, i >> 8, i >> 4 & 15).getBlock() instanceof WingBlock) {
+                    wings.add(new BlockPos((chunk.x << 4) + (i & 15), storage.getYLocation() + (i >> 8), (chunk.z << 4) + (i >> 4 & 15)));
+                }
+            }
+        }
+    }
+
+    /** Tells the core about wings, once it has loaded their ship. */
+    void updateWings(VsiServerShipWorld ships) {
+        wings.removeIf(pos -> {
+            Ship owner = Ships.owning(world, pos);
+            if (owner == null) return true;
+            LoadedServerShip ship = ships.getLoadedShips().getById(owner.getId());
+            if (ship == null || ship.getWingManager() == null) return false;
+            IBlockState state = world.getBlockState(pos);
+            Wing wing = state.getBlock() instanceof WingBlock block ? block.getWing(world, pos, state) : null;
+            ship.getWingManager().setWing(ship.getWingManager().getFirstWingGroupId(), pos.getX(), pos.getY(), pos.getZ(), wing);
+            return true;
+        });
     }
 
     /** All blocks of this chunk. */

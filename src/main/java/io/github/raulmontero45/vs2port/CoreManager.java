@@ -16,6 +16,8 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.valkyrienskies.core.impl.api_impl.config.ConfigPhysicsBackendType;
+import io.github.raulmontero45.vs2port.block.DebugBlocks;
+import org.valkyrienskies.core.impl.config.PhysicsConfig;
 import org.valkyrienskies.core.impl.config.VSCoreConfig;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.VsiCoreFactory;
@@ -43,6 +45,24 @@ public final class CoreManager {
         } catch (IllegalArgumentException e) {
             VS2Port.LOGGER.error("There is no physicsBackend called {}, so {} is used", VS2Config.physicsBackend, settings.getPhysics().getPhysicsBackend());
         }
+        VS2Config.Physics more = VS2Config.physics;
+        PhysicsConfig physics = settings.getPhysics();
+        physics.setPhysicsSubSteps(more.physicsSubSteps);
+        physics.setKrunchIterations(more.krunchIterations);
+        physics.setPositionIterations(more.positionIterations);
+        physics.setVelocityIterations(more.velocityIterations);
+        physics.setMaxDePenetrationSpeed(more.maxDePenetrationSpeed);
+        physics.setPhysicsSpeed(more.physicsSpeed);
+        physics.setShipLoadFreezeSeconds(more.shipLoadFreezeSeconds);
+        // The core has already counted the processors itself
+        if (more.physicsThreads >= 0) physics.setPhysicsThreads(more.physicsThreads);
+        VSCoreConfig.Server.PhysicsThreadSettings threads = settings.getPt();
+        threads.setSynchronizePhysics(more.synchronizePhysics);
+        threads.setPhysicsTicksPerGameTick(more.physicsTicksPerGameTick);
+        if (more.terrainBakingThreads >= 0) threads.setTerrainBakingThreads(more.terrainBakingThreads);
+        threads.setTerrainBakingThreadPriority(more.terrainBakingThreadPriority);
+        threads.setTerrainDeletionThreads(more.terrainDeletionThreads);
+        threads.setTerrainDeletionThreadPriority(more.terrainDeletionThreadPriority);
         settings.getDs().setEnableDrag(VS2Config.enableDrag);
         settings.getDs().setEnableLift(VS2Config.enableLift);
         settings.getDs().setDragCoefficient(VS2Config.dragCoefficient);
@@ -58,6 +78,7 @@ public final class CoreManager {
         VS2Port.LOGGER.info("vs-core started ({})", core.getClass().getName());
         Network.register();
         ShipItems.register();
+        DebugBlocks.register();
         if (client) ClientEvents.register(core);
     }
 

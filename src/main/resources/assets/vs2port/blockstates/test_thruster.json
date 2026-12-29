@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=down,powered=false": {
+      "model": "vs2port:test_thruster",
+      "x": 90
+    },
+    "facing=east,powered=false": {
+      "model": "vs2port:test_thruster",
+      "y": 90
+    },
+    "facing=north,powered=false": {
+      "model": "vs2port:test_thruster"
+    },
+    "facing=south,powered=false": {
+      "model": "vs2port:test_thruster",
+      "y": 180
+    },
+    "facing=up,powered=false": {
+      "model": "vs2port:test_thruster",
+      "x": 270
+    },
+    "facing=west,powered=false": {
+      "model": "vs2port:test_thruster",
+      "y": 270
+    },
+    "facing=down,powered=true": {
+      "model": "vs2port:test_thruster",
+      "x": 90
+    },
+    "facing=east,powered=true": {
+      "model": "vs2port:test_thruster",
+      "y": 90
+    },
+    "facing=north,powered=true": {
+      "model": "vs2port:test_thruster"
+    },
+    "facing=south,powered=true": {
+      "model": "vs2port:test_thruster",
+      "y": 180
+    },
+    "facing=up,powered=true": {
+      "model": "vs2port:test_thruster",
+      "x": 270
+    },
+    "facing=west,powered=true": {
+      "model": "vs2port:test_thruster",
+      "y": 270
+    }
+  }
+}

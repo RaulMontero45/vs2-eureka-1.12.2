@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "vs2port:test_chair"
+    },
+    "facing=up": {
+      "model": "vs2port:test_chair"
+    },
+    "facing=north": {
+      "model": "vs2port:test_chair"
+    },
+    "facing=south": {
+      "model": "vs2port:test_chair"
+    },
+    "facing=west": {
+      "model": "vs2port:test_chair"
+    },
+    "facing=east": {
+      "model": "vs2port:test_chair"
+    }
+  }
+}

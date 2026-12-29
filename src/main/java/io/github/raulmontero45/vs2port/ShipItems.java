@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.block.SphereEntity;
 import io.github.raulmontero45.vs2port.ship.ShipBuilder;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.util.text.TextFormatting;
@@ -23,6 +25,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.connectivity.ConnectionStatus;
@@ -35,7 +38,7 @@ public final class ShipItems {
 
     public static final List<Item> ALL = new ArrayList<>();
 
-    private static final CreativeTabs TAB = new CreativeTabs("vs2port") {
+    public static final CreativeTabs TAB = new CreativeTabs("vs2port") {
         @Override public ItemStack createIcon() { return new ItemStack(SHIP_CREATOR); }
     };
 
@@ -52,22 +55,19 @@ public final class ShipItems {
             else make(player, world, box(pos.add(-3, 0, -3), pos.add(3, 0, 3)), 1, 0);
         }
     };
-    public static final Item AREA_ASSEMBLER = new Tool("area_assembler") {
-        @Override void use(EntityPlayer player, WorldServer world, BlockPos pos, ItemStack stack) {
-            BlockPos first = takeFirst(stack);
-            if (first != null) {
-                // Before collecting the blocks, because between the world and a ship there are millions
-                Ship one = Ships.owning(world, first);
-                Ship other = Ships.owning(world, pos);
-                BlockPos size = first.subtract(pos);
-                if ((one == null) != (other == null)) player.sendMessage(new TextComponentString("Cannot assemble between ship and world!"));
-                else if (one != null && one.getId() != other.getId()) player.sendMessage(new TextComponentString("Cannot assemble something between two ships!"));
-                else if (Math.max(Math.abs(size.getX()), Math.abs(size.getZ())) >= MAX_SIZE) player.sendMessage(new TextComponentString("The blocks are too far apart"));
-                else make(player, world, box(first, pos), 1, 0);
-            } else {
-                keepFirst(stack, pos);
-                player.sendMessage(new TextComponentString("First block selected: (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")"));
-            }
+    public static final Item AREA_ASSEMBLER = new AreaAssembler("area_assembler");
+    /** VS2 has two, which do the same in different ways. Here they are the same. */
+    public static final Item CLASSIC_AREA_ASSEMBLER = new AreaAssembler("classic_area_assembler");
+    public static final Item PHYSICS_ENTITY_CREATOR = new Tool("physics_entity_creator") {
+        @Override
+        public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing side, float x, float y, float z) {
+            if (world.isRemote) return EnumActionResult.SUCCESS;
+            // The ball touches the block where it was clicked
+            Vec3d place = new Vec3d(pos).add(x + side.getXOffset() * 0.5, y + side.getYOffset() * 0.5, z + side.getZOffset() * 0.5);
+            Ship ship = Ships.owning(world, pos);
+            if (ship != null) place = Ships.transform(ship.getShipToWorld(), place);
+            world.spawnEntity(new SphereEntity(world, new Vector3d(place.x, place.y, place.z)));
+            return EnumActionResult.SUCCESS;
         }
     };
     public static final Item CONNECTION_CHECKER = new ConnectionChecker();
@@ -142,6 +142,28 @@ public final class ShipItems {
         public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing side, float x, float y, float z) {
             if (!world.isRemote && !world.isAirBlock(pos)) use(player, (WorldServer) world, pos.toImmutable(), player.getHeldItem(hand));
             return EnumActionResult.SUCCESS;
+        }
+    }
+
+    private static final class AreaAssembler extends Tool {
+
+        AreaAssembler(String name) { super(name); }
+
+        @Override void use(EntityPlayer player, WorldServer world, BlockPos pos, ItemStack stack) {
+            BlockPos first = takeFirst(stack);
+            if (first != null) {
+                // Before collecting the blocks, because between the world and a ship there are millions
+                Ship one = Ships.owning(world, first);
+                Ship other = Ships.owning(world, pos);
+                BlockPos size = first.subtract(pos);
+                if ((one == null) != (other == null)) player.sendMessage(new TextComponentString("Cannot assemble between ship and world!"));
+                else if (one != null && one.getId() != other.getId()) player.sendMessage(new TextComponentString("Cannot assemble something between two ships!"));
+                else if (Math.max(Math.abs(size.getX()), Math.abs(size.getZ())) >= MAX_SIZE) player.sendMessage(new TextComponentString("The blocks are too far apart"));
+                else make(player, world, box(first, pos), 1, 0);
+            } else {
+                keepFirst(stack, pos);
+                player.sendMessage(new TextComponentString("First block selected: (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")"));
+            }
         }
     }
 

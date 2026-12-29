@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "vs2port:test_hinge"
+    },
+    "facing=down": {
+      "model": "vs2port:test_hinge",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "vs2port:test_hinge",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "vs2port:test_hinge",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "vs2port:test_hinge",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "vs2port:test_hinge",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

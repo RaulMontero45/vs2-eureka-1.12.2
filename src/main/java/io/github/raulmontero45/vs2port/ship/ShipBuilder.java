@@ -26,6 +26,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
+import org.valkyrienskies.core.api.ships.Ship;
 import org.joml.Vector3d;
 import org.joml.Vector3i;
 import org.joml.primitives.AABBdc;
@@ -128,6 +129,24 @@ public final class ShipBuilder {
         }
         ship.setStatic(false);
         return ship;
+    }
+
+    /** A new ship of one block, which appears with its center at this place, among the blocks of the other ship if there is one. Returns where it is kept. */
+    public static BlockPos buildAt(VsiServerShipWorld ships, WorldServer world, IBlockState block, Vector3d center, Ship on) {
+        Vector3d place = on == null ? new Vector3d(center) : on.getShipToWorld().transformPosition(new Vector3d(center));
+        ServerShip ship = ships.createNewShipAtBlock(new Vector3i((int) Math.floor(place.x), (int) Math.floor(place.y), (int) Math.floor(place.z)), false, 1, ShipServer.dimensionId(world));
+        NewShips.markRecentlySpawned(world, ship.getId());
+        Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
+        BlockPos pos = new BlockPos(home.x, home.y, home.z);
+        // Jolt keeps a ship still for good if it had no blocks at first
+        ship.setStatic(true);
+        world.setBlockState(pos, block);
+        ((VsiServerShip) ship).unsafeSetKinematics(CoreManager.core().newBodyKinematics(
+            on == null ? new Vector3d() : new Vector3d(on.getVelocity()), on == null ? new Vector3d() : new Vector3d(on.getAngularVelocity()),
+            CoreManager.core().newBodyTransform(place, on == null ? new Quaterniond() : new Quaterniond(on.getTransform().getShipToWorldRotation()),
+                new Vector3d(1), new Vector3d(ship.getInertiaData().getCenterOfMass()))));
+        ship.setStatic(false);
+        return pos;
     }
 
     private static void checkSize(BlockPos size, int most) {

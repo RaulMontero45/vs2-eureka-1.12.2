@@ -5,6 +5,8 @@ import io.github.raulmontero45.eurekaport.ClimateTest;
 import io.github.raulmontero45.eurekaport.DeckTest;
 import io.github.raulmontero45.eurekaport.FuelTest;
 import io.github.raulmontero45.eurekaport.MobTest;
+import io.github.raulmontero45.eurekaport.BlocksTest;
+import io.github.raulmontero45.eurekaport.ExtrasTest;
 import io.github.raulmontero45.eurekaport.ToolsTest;
 import io.github.raulmontero45.eurekaport.SubmarineTest;
 import io.github.raulmontero45.eurekaport.TwoPlayersServer;
@@ -48,6 +50,8 @@ public final class EurekaClient {
         AutoTest.MORE.add(FuelTest::new);
         AutoTest.MORE.add(MobTest::new);
         AutoTest.MORE.add(ToolsTest::new);
+        AutoTest.MORE.add(BlocksTest::new);
+        AutoTest.MORE.add(ExtrasTest::new);
     }
 
     @SubscribeEvent

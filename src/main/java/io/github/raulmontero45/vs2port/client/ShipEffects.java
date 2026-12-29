@@ -1,5 +1,10 @@
 package io.github.raulmontero45.vs2port.client;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.client.audio.ITickableSound;
+import java.util.WeakHashMap;
+import java.util.Map;
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.mixin.client.ParticleAccessor;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
@@ -25,6 +30,8 @@ public final class ShipEffects {
 
     private static final Random RANDOM = new Random();
 
+    private static final Map<ISound, Vec3d> SOUND_PLACES = new WeakHashMap<>();
+
     private ShipEffects() { }
 
     /** Where a sound comes from right now, or null if it isn't from a ship. */
@@ -36,6 +43,24 @@ public final class ShipEffects {
         Ship ship = Ships.owning(mc.world, new BlockPos(kept));
         return ship == null ? null : Ships.transform(Ships.shipToWorld(ship), kept);
     }
+
+    /** For the doppler effect, like in VS2: how far this moved since the last tick. Null if the sound stays where it is made. */
+    public static Vector3d speedOf(ISound sound, Vec3d onShip) {
+        if (!VS2Config.enableDopplerEffect || sound.getAttenuationType() == ISound.AttenuationType.NONE) return null;
+        if (onShip == null && !(sound instanceof ITickableSound)) return null;
+        Vec3d now = onShip == null ? new Vec3d(sound.getXPosF(), sound.getYPosF(), sound.getZPosF()) : onShip;
+        Vec3d before = SOUND_PLACES.put(sound, now);
+        return before == null ? new Vector3d() : scaled(now.subtract(before));
+    }
+
+    /** The same for the player, called every tick. */
+    public static Vector3d speedOfListener() {
+        Entity player = Minecraft.getMinecraft().player;
+        return player == null ? new Vector3d() : scaled(new Vec3d(player.posX - player.prevPosX, player.posY - player.prevPosY, player.posZ - player.prevPosZ));
+    }
+
+    /** The sound library wants blocks per second. */
+    private static Vector3d scaled(Vec3d perTick) { return new Vector3d(perTick.x, perTick.y, perTick.z).mul(20 * VS2Config.dopplerEffectScale); }
 
     public static void bringToWorld(Particle particle) {
         ParticleAccessor access = (ParticleAccessor) particle;

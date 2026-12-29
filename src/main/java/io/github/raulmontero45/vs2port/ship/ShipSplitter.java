@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.VS2Port;
@@ -97,6 +98,7 @@ public final class ShipSplitter {
                 ServerShip part = ShipBuilder.build(ships, world, blocks);
                 if (part == null) continue;
                 VS2Port.LOGGER.info("Ship {} broke apart, {} blocks of it are now ship {}", ship.getId(), blocks.size(), part.getId());
+                ShipApi.shipSplit(world, ship, part, blocks);
                 if (after != null) after.accept(part);
             }
         } finally {

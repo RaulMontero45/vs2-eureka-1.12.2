@@ -3,6 +3,8 @@ package io.github.raulmontero45.vs2port.ship;
 import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
+import io.github.raulmontero45.vs2port.api.ShipPhysics;
+import io.github.raulmontero45.vs2port.api.WingBlock;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +18,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import org.joml.Vector3d;
@@ -55,8 +58,8 @@ public final class ShipServer {
     private final Set<String> dimensions = new HashSet<>();
     private final NewShips newShips = new NewShips();
     private final ShipSplitter splitter;
-    /** Ships whose closed rooms may have changed. */
-    private final Set<Long> airChanged = new HashSet<>();
+    /** Ships whose closed rooms may have changed, and how many ticks to wait until the core knows them. */
+    private final Map<Long, Integer> airChanged = new HashMap<>();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
 
     public ShipServer(VsiCore core, BlockPhysics blocks, WorldServer overworld) {
@@ -127,6 +130,7 @@ public final class ShipServer {
         // Ground chunks it doesn't know yet will be sent whole later.
         if (!core.isChunkInShipyard(chunkX, chunkZ) && (terrain == null || !terrain.knows(chunkX, chunkZ))) return;
         ShipApi.blockChanged(world, pos, before, after);
+        if (terrain != null && (before.getBlock() instanceof WingBlock || after.getBlock() instanceof WingBlock)) terrain.wings.add(pos.toImmutable());
         BlockPhysics.Info old = blocks.get(before);
         BlockPhysics.Info now = blocks.get(after);
         if (old.type == now.type && old.mass == now.mass) return;
@@ -136,7 +140,7 @@ public final class ShipServer {
             Ship ship = Ships.owning(world, pos);
             if (ship == null) return;
             splitter.queue(ship.getId());
-            if (VS2Config.enablePocketBuoyancy) airChanged.add(ship.getId());
+            if (VS2Config.enablePocketBuoyancy) airChanged.put(ship.getId(), 2);
         }
     }
 
@@ -191,12 +195,23 @@ public final class ShipServer {
             }
         }
         ships.setExecutedChunkWatchTasks(watched, unwatched);
-        for (long id : airChanged) {
-            ServerShip ship = ships.getLoadedShips().getById(id);
-            if (ship != null) AirPockets.update(ships, ship);
+        for (WorldTerrain terrain : worlds.values()) {
+            if (VS2Config.enableConnectivity && VS2Config.enablePocketBuoyancy) for (ChunkPos chunk : terrain.shipChunks) {
+                Ship ship = Ships.owning(terrain.world, new BlockPos(chunk.x << 4, 0, chunk.z << 4));
+                if (ship != null) airChanged.put(ship.getId(), 2);
+            }
+            terrain.shipChunks.clear();
         }
-        airChanged.clear();
+        airChanged.replaceAll((id, ticks) -> ticks - 1);
+        airChanged.entrySet().removeIf(entry -> {
+            if (entry.getValue() > 0) return false;
+            ServerShip ship = ships.getLoadedShips().getById(entry.getKey());
+            if (ship != null) AirPockets.update(ships, ship);
+            return true;
+        });
         if (ShipSplitter.isOn()) splitter.tick(worlds);
+        PhysicsTiles.update();
+        for (WorldTerrain terrain : worlds.values()) terrain.updateWings(ships);
         pipeline.postTickGame();
         newShips.tick(server.getTickCounter());
         for (WorldTerrain terrain : worlds.values()) ShipDragger.carryAll(terrain.world);
@@ -208,6 +223,8 @@ public final class ShipServer {
         NewShips.forget();
         ShipExplosions.forget();
         AirPockets.forget();
+        PhysicsTiles.forget();
+        ShipPhysics.forget();
         pipeline.setDeleteResources(true);
         pipeline.setArePhysicsRunning(true);
     }

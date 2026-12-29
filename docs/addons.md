@@ -1,6 +1,6 @@
 # Making an addon
 
-Addons use one class, [`ShipApi`](../src/main/java/io/github/raulmontero45/vs2port/api/ShipApi.java). Each method there
+Addons mostly use one class, [`ShipApi`](../src/main/java/io/github/raulmontero45/vs2port/api/ShipApi.java). Each method there
 says what it does and on which side it works. It is still early, so it may change between versions. The
 [Eureka port](../eureka) is a complete addon to learn from.
 
@@ -8,7 +8,7 @@ says what it does and on which side it works. It is still early, so it may chang
 
 Start from [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate) and put the VS2 port's jar from the
 [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases) into `libs`. You need
-version `0.5.0-alpha` or later. Then add this to `build.gradle`:
+version `0.6.0-alpha` or later. Then add this to `build.gradle`:
 
 ```groovy
 repositories {
@@ -80,8 +80,20 @@ public class ShipStick {
 - **What blocks make appears at the ship by itself**: sounds, particles, and entities such as dropped items. Make them at
   the block's own position in the shipyard, like in any other mod.
 
-Not there yet, compared to VS2: events around drawing a ship, and block entities that get physics
-ticks by themselves.
+## More than ShipApi
+
+All of these are in the same [`api` folder](../src/main/java/io/github/raulmontero45/vs2port/api). The debug blocks in the
+[`block` folder](../src/main/java/io/github/raulmontero45/vs2port/block) use them and are short, so start there.
+
+| Class | What it is for |
+|---|---|
+| `PhysicsTile` | A block entity that gets the physics tick by itself, like the thruster |
+| `WingBlock` | A block that lifts the ship when it moves fast |
+| `ShipPhysics` | Pushes ships from the game thread, and joins them with hinges and other joints. Joints are classes of vs-core's `internal` jar, so add `compileOnly 'org.valkyrienskies.core:internal:1.1.0+2d6eb6ff55'` |
+| `ShipDrawListener` | Hears when a ship is drawn, to draw more. Register it with `ShipApi.onDraw` |
+
+A joint is not saved. Do it like the [hinge](../src/main/java/io/github/raulmontero45/vs2port/block/HingeTile.java), which
+makes it again after loading.
 
 ## Addons of Eureka
 

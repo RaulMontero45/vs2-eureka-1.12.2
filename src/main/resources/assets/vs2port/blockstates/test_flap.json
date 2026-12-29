@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "vs2port:test_wing",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "vs2port:test_wing",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "vs2port:test_wing",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "vs2port:test_wing",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "vs2port:test_wing",
+      "x": 90
+    },
+    "facing=down": {
+      "model": "vs2port:test_wing",
+      "x": 270
+    }
+  }
+}

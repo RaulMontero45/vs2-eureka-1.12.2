@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "normal": {
+      "model": "vs2port:test_antigrav"
+    }
+  }
+}

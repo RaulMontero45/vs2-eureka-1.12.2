@@ -17,11 +17,13 @@ import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.config.Config;
@@ -60,6 +62,7 @@ public final class VsCommand extends CommandBase {
         subs.put("get-air", new Sub(may.getAirValuesPerms, "[density|temperature|pressure]", 0, 1, this::getAir));
         subs.put("get-gravity", new Sub(may.getAirValuesPerms, "", 0, 0, this::getGravity));
         subs.put("get-ship", new Sub(may.getShipCommandPerms, "", 0, 0, this::getShip));
+        subs.put("perf-test", new Sub(2, "<spawn-ship-cube|jenga> <size>", 2, 2, this::perfTest));
         subs.put("remass", new Sub(may.remassShipCommandPerms, "<ships>", 1, 1, this::remass));
         subs.put("rename", new Sub(may.renameShipCommandPerms, "<ship> <new name>", 2, 2,
             (world, sender, args) -> CoreManager.core().renameShip(ship(sender, args[0]), args[1])));
@@ -257,6 +260,40 @@ public final class VsCommand extends CommandBase {
         }
         ship.setStatic(wasStatic);
         return true;
+    }
+
+    /** Many ships at once: a cube of iron blocks where the player looks, or a tower of planks. */
+    private void perfTest(WorldServer world, ICommandSender sender, String[] args) throws CommandException {
+        EntityPlayerMP player = sender.getCommandSenderEntity() instanceof EntityPlayerMP ? (EntityPlayerMP) sender.getCommandSenderEntity() : getCommandSenderAsPlayer(sender);
+        boolean cube = args[0].equals("spawn-ship-cube");
+        if (!cube && !args[0].equals("jenga")) throw new WrongUsageException("/vs perf-test " + subs.get("perf-test").usage);
+        int size = parseInt(args[1], 1, cube ? 20 : 300);
+        List<List<BlockPos>> all = new ArrayList<>();
+        Vec3d look = player.getLookVec();
+        long start = System.currentTimeMillis();
+        if (cube) {
+            BlockPos middle = new BlockPos((int) (player.posX + look.x * (size + 10)), (int) (player.posY + look.y * (size + 10)), (int) (player.posZ + look.z * (size + 10)));
+            for (int i = 0; i < size * size * size; i++) all.add(List.of(middle.add((i % size - size / 2) * 2, (i / size % size - size / 2) * 2, (i / size / size - size / 2) * 2)));
+        } else {
+            Vec3d eyes = player.getPositionEyes(1);
+            RayTraceResult hit = world.rayTraceBlocks(eyes, eyes.add(look.scale(10)), true, true, true);
+            BlockPos corner = hit == null || hit.getBlockPos() == null ? new BlockPos(eyes.add(look.scale(10))) : hit.getBlockPos();
+            if (!world.isAirBlock(corner)) corner = corner.up();
+            for (int y = 0; y < size; y++) for (int row = 0; row < 3; row++) {
+                List<BlockPos> plank = new ArrayList<>();
+                for (int i = 0; i < 3; i++) plank.add(y % 2 == 0 ? corner.add(row, y, i) : corner.add(i, y, row));
+                all.add(plank);
+            }
+        }
+        for (List<BlockPos> blocks : all) for (BlockPos pos : blocks) {
+            if (!world.isValid(pos)) throw new CommandException("commands.setblock.outOfWorld");
+            world.setBlockState(pos, (cube ? Blocks.IRON_BLOCK : Blocks.PLANKS).getDefaultState(), 3);
+        }
+        long placed = System.currentTimeMillis();
+        for (List<BlockPos> blocks : all) ShipBuilder.build(ships(), world, blocks);
+        long end = System.currentTimeMillis();
+        sender.sendMessage(new TextComponentString("[VS2] Created " + all.size() + " ships in " + (end - start) + "ms (place: " + (placed - start) + "ms, assemble: "
+            + (end - placed) + "ms, " + (end - start) / all.size() + "ms/ship)"));
     }
 
     private void splitting(WorldServer world, ICommandSender sender, String[] args) throws CommandException {

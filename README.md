@@ -54,9 +54,20 @@ VS2's own tools are in the creative tab "Valkyrien Skies":
 |---|---|
 | Ship Creator, Mini Ship Creator | Makes a ship of that block, the second one at half the size |
 | Ship Assembler | Makes a ship of the 7 by 7 blocks around it, one block high |
-| Area Assembler | Makes a ship of everything between two clicks, also out of a part of another ship |
+| Area Assembler, Classic Area Assembler | Makes a ship of everything between two clicks, also out of a part of another ship |
 | Connection Checker | Tells whether two blocks of a ship hold together. Needs `enableConnectivity` |
 | Ship Remover | Deletes the ship. While you sneak, its blocks drop as items |
+| Physics Entity Creator | Makes a ball that rolls and floats |
+
+And its blocks for trying things out. They have no recipes, as in VS2:
+
+| Block | What it does on a ship |
+|---|---|
+| Debug Thruster | Pushes with 100000 N to where you looked when you placed it, while it has a redstone signal. Sneak to point it up or down |
+| Debug Levitator | Carries the whole weight of the ship |
+| Debug Wing, Debug Flap | Lift the ship when it moves fast. The wing is tilted by 10 degrees, the flap is flat |
+| Debug Hinge | A click puts an iron block on it that turns freely. Also works on the ground |
+| Debug Chair | A click seats you, and you steer from there if the ship has a Eureka helm |
 
 So is its command `/vs`. Choose ships by name, or with `@v` for all of them, `@v[id=5]` or `@v[slug=name,limit=1]`:
 
@@ -72,6 +83,7 @@ So is its command `/vs`. Choose ships by name, or with `@v` for all of them, `@v
 | `/vs splitting <ships> <true or false>` | Whether they may break apart |
 | `/vs backend engine [krunch, physx or jolt]`, `/vs backend lodDetail [blocks]` | Settings of the physics |
 | `/vs get-air`, `/vs get-gravity` | |
+| `/vs perf-test spawn-ship-cube <size>`, `/vs perf-test jenga <size>` | Makes many ships at once to see how fast your computer is |
 
 Items tell their weight while F3+H is on, and F3 shows data about the ship you look at.
 
@@ -116,18 +128,18 @@ in again. VS2 calls this experimental.
 VS2 can also let ships break apart: when you cut one in two, both parts become ships. As in VS2, that is experimental and off.
 Set both `enableConnectivity` and `enableSplitting` to `true` for it.
 
+With `enableConnectivity` and `enablePocketBuoyancy`, closed rooms also lift a ship in water, until they get a hole.
+
 ### What is different from the originals
 
 The ports are translated from the source code of VS2 and Eureka, with their numbers. These parts are not the same.
 
 Missing from VS2:
 
-- The blocks for testing: chair, hinge, flap, wing, thruster and antigravity, and wings as a feature for other mods
-- The Physics Entity Creator, the Classic Area Assembler, and `/vs perf-test`
-- Ship names in Minecraft's own commands, such as `/tp @p @v`
-- The doppler effect, which changes the pitch of sounds from fast ships
-- Some events for other mods, and its support for specific mods, because those don't exist for 1.12.2
-- Settings for physics details that VS2 has and `vs2port.cfg` doesn't, and for looks, such as `fixBlockTinting`
+- Its support for specific mods, because those don't exist for 1.12.2
+- Its own network connection (UDP). Everything goes through Minecraft's
+- A way for other mods to give their blocks a shape of their own in the physics. It is always the block's usual shape
+- Settings that VS2 has but never uses, such as `defaultBlockHardness` and `recommendSlugsInMcCommands`
 - Everything about things 1.12.2 doesn't have, such as bees, sculk and raids
 
 Different on purpose:
@@ -135,6 +147,7 @@ Different on purpose:
 - Turning a ship back into blocks is refused when blocks are in the way. Eureka replaces them.
 - Ships turn the short way when they align. Eureka sometimes turns them almost a full circle.
 - The Area Assembler takes at most 256 blocks on each side, because more can stop the game. VS2 has no limit.
+- A chair only works on ships. In VS2 you can also sit on one that stands on the ground.
 - `/vs2` is an addition. VS2 has no command that makes ships or turns them back.
 - Pigs and other mobs find the way around walls on turned ships a bit more often than in VS2.
 - VS2's tags don't exist in 1.12.2. For blocks of other mods, the kind of block and the ore dictionary decide which of VS2's weights
@@ -148,7 +161,8 @@ Different on purpose:
   works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials.
-- Air pockets that lift a ship (`enablePocketBuoyancy`), and other physics engines than the default, are translated but not tested.
+- Of the other physics engines, Jolt passed the tests. With PhysX, ships that have just been made sometimes ignore what pushes them.
+  Better stay with the default.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.

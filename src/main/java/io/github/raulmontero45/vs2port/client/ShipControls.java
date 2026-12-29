@@ -25,6 +25,7 @@ public final class ShipControls {
         ClientRegistry.registerKeyBinding(DOWN);
         ClientRegistry.registerKeyBinding(CRUISE);
         RenderingRegistry.registerEntityRenderingHandler(ShipSeat.class, Invisible::new);
+        RenderingRegistry.registerEntityRenderingHandler(io.github.raulmontero45.vs2port.block.SphereEntity.class, SphereRenderer::new);
     }
 
     static void tick(Minecraft mc) {

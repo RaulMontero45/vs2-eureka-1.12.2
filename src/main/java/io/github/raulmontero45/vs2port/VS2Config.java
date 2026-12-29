@@ -107,8 +107,51 @@ public final class VS2Config {
     @Config.Comment("Renders the VS2 debug HUD with TPS")
     public static boolean renderDebugText = false;
 
+    @Config.Comment("Fix the colors of grass, leaves and water on ships, which otherwise come from the biome where the ship's blocks are kept. Shows once the blocks are drawn anew")
+    public static boolean fixBlockTinting = false;
+
+    @Config.Comment("Sounds change their pitch when they come closer or move away")
+    public static boolean enableDopplerEffect = true;
+
+    @Config.Comment("How strong that is. 1 is like in reality")
+    public static double dopplerEffectScale = 1.0 / 20;
+
     @Config.Comment("The permission level that each /vs command needs, from 0 to 4")
     public static final Commands commands = new Commands();
+
+    @Config.Comment("More about the physics. The defaults are VS2's, and rarely need a change")
+    public static final Physics physics = new Physics();
+
+    public static final class Physics {
+        @Config.Comment("Sets number of sub-steps used by Krunch")
+        public int physicsSubSteps = 20;
+        @Config.Comment("Sets number of iterations per sub-steps used by Krunch Classic. Typically 1 is enough, increasing substeps is more substantial")
+        public int krunchIterations = 1;
+        @Config.Comment("The maximum number of iterations used by PhysX to resolve positions. Higher values are more accurate but heavier to compute")
+        public int positionIterations = 8;
+        @Config.Comment("The maximum number of iterations used by PhysX to resolve velocity. Higher values are more accurate but heavier to compute")
+        public int velocityIterations = 2;
+        @Config.Comment("Limit the max collision de-penetration speed so that rigid bodies don't go flying apart when they overlap")
+        public double maxDePenetrationSpeed = 10;
+        @Config.Comment("How fast the physics is running. 1.0 is full speed, 0.5 is 50% speed, etc.")
+        public double physicsSpeed = 1;
+        @Config.Comment("How long ships are held in place after loading so physics and joints can stabilize. Set to 0 to disable")
+        public double shipLoadFreezeSeconds = 5;
+        @Config.Comment("How many threads are used by Krunch physics. With 0, it needs no extra threads. With -1, 4 fewer than your processor has")
+        public int physicsThreads = -1;
+        @Config.Comment("Synchronize the physics thread and the game thread")
+        public boolean synchronizePhysics = false;
+        @Config.Comment("Default is 3, for 60 phys ticks per second")
+        public int physicsTicksPerGameTick = 3;
+        @Config.Comment("Number of terrain baking threads, more is good for preventing stutters when flying fast ships. However, too many will overload the cpu which will lag the game. With -1, 4 fewer than your processor has")
+        public int terrainBakingThreads = -1;
+        @Config.Comment("Thread priority of terrain baking threads. 5 is default priority, higher is higher priority, lower is lower priority")
+        public int terrainBakingThreadPriority = 5;
+        @Config.Comment("Number of terrain deletion threads. Typically just 1 is fine")
+        public int terrainDeletionThreads = 1;
+        @Config.Comment("Thread priority of terrain deletion threads. These are used to clean up memory, so they can be lower priority")
+        public int terrainDeletionThreadPriority = 4;
+    }
 
     public enum MassTooltip { ALWAYS, ADVANCED, DISABLED }
 

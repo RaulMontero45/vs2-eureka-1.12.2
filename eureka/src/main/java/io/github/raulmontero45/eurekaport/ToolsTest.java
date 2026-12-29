@@ -34,26 +34,17 @@ import org.joml.Vector3dc;
 import org.valkyrienskies.core.api.ships.ServerShip;
 
 /** VS2's tools, its /vs command, splitting, block weights and Eureka's API. The splitting only if the settings have it on. */
-public final class ToolsTest implements AutoTest.Step {
+public final class ToolsTest extends ServerSteps {
 
     private static final BlockPos AT = new BlockPos(-600, 180, 300);
 
-    private final Minecraft mc = Minecraft.getMinecraft();
-    private final List<BooleanSupplier> steps = new ArrayList<>();
-    private final List<String> heard = new ArrayList<>();
-    private volatile Boolean result;
-    private volatile boolean busy;
-    private boolean good = true;
-    private int step;
-    private int waited;
-    private WorldServer world;
-    private EntityPlayerMP player;
     private ServerShip ship;
     private ServerShip part;
     private BlockPos block;
     private long before;
 
     public ToolsTest() {
+        super("tools test");
         steps.add(() -> {
             player.capabilities.isFlying = true;
             player.sendPlayerAbilities();
@@ -80,86 +71,6 @@ public final class ToolsTest implements AutoTest.Step {
     }
 
     private static boolean splittingOn() { return VS2Config.enableConnectivity && VS2Config.enableSplitting; }
-
-    @Override
-    public Boolean tick() {
-        if (result != null || busy) return result;
-        busy = true;
-        MinecraftServer server = mc.getIntegratedServer();
-        server.addScheduledTask(() -> {
-            try {
-                world = server.getWorld(0);
-                player = server.getPlayerList().getPlayers().get(0);
-                waited++;
-                if (steps.get(step).getAsBoolean()) {
-                    step++;
-                    waited = 0;
-                }
-                if (step == steps.size()) finish();
-            } catch (Exception e) {
-                VS2Port.LOGGER.error("[tools test] FAILED in step {}", step, e);
-                result = false;
-            } finally {
-                busy = false;
-            }
-        });
-        return null;
-    }
-
-    private void finish() {
-        VS2Port.LOGGER.info("[tools test] {}", good ? "PASSED" : "FAILED");
-        result = good;
-    }
-
-    private void say(boolean right, String text) {
-        good &= right;
-        VS2Port.LOGGER.info("[tools test] {} {}", right ? "right:" : "WRONG:", text);
-    }
-
-    private void near(double value, double wanted, String what) { say(Math.abs(value - wanted) < 0.01 * Math.max(1, Math.abs(wanted)), what + " is " + value + ", expected " + wanted); }
-
-    private static double mass(ServerShip ship) { return ship.getInertiaData().getMass(); }
-    private static long shipCount() { return CoreManager.ships().getShips().getAllShips().size(); }
-    private static ServerShip at(World world, BlockPos pos) { return (ServerShip) ShipApi.shipAt(world, pos); }
-
-    private void use(Item item, BlockPos pos) { use(new ItemStack(item), pos); }
-
-    private void use(ItemStack stack, BlockPos pos) {
-        player.setHeldItem(EnumHand.MAIN_HAND, stack);
-        stack.getItem().onItemUse(player, world, pos, EnumHand.MAIN_HAND, EnumFacing.UP, 0.5F, 1, 0.5F);
-        player.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
-    }
-
-    private ServerShip newest() {
-        ServerShip newest = null;
-        for (ServerShip ship : CoreManager.ships().getShips().getAllShips()) if (newest == null || ship.getId() > newest.getId()) newest = ship;
-        return newest;
-    }
-
-    /** A block of the ship: the one at its middle, for ships of an odd size. */
-    private static BlockPos blockOf(ServerShip ship) { return new BlockPos(ShipApi.toShip(ship, new Vec3d(ship.getTransform().getPositionInWorld().x(), ship.getTransform().getPositionInWorld().y(), ship.getTransform().getPositionInWorld().z()))); }
-
-    /** Runs it like a player with all rights, and remembers the answer. */
-    private int command(String text) {
-        ICommandSender sender = new ICommandSender() {
-            @Override public String getName() { return "tools test"; }
-            @Override public boolean canUseCommand(int level, String name) { return true; }
-            @Override public World getEntityWorld() { return world; }
-            @Override public MinecraftServer getServer() { return world.getMinecraftServer(); }
-            @Override public BlockPos getPosition() { return AT; }
-            @Override public Vec3d getPositionVector() { return new Vec3d(AT); }
-            @Override public Entity getCommandSenderEntity() { return player; }
-            @Override public boolean sendCommandFeedback() { return true; }
-            @Override public void setCommandStat(CommandResultStats.Type type, int amount) { }
-            @Override public void sendMessage(ITextComponent message) { heard.add(message.getUnformattedText()); }
-        };
-        return world.getMinecraftServer().getCommandManager().executeCommand(sender, text);
-    }
-
-    private String answer(String text) {
-        command(text);
-        return heard.isEmpty() ? "" : heard.get(heard.size() - 1);
-    }
 
     private void weights() {
         var blocks = CoreManager.blocks();
@@ -216,7 +127,7 @@ public final class ToolsTest implements AutoTest.Step {
 
     private void afterScaling() {
         near(ship.getTransform().getShipToWorldScaling().x(), 2, "the scale after the command");
-        command("vs teleport golden ~10 ~5 ~ 0 90 0");
+        command("vs teleport golden " + (AT.getX() + 10) + ".0 " + (AT.getY() + 5) + ".0 " + AT.getZ() + ".0 0 90 0");
     }
 
     private void afterTeleport() {

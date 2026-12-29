@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_8",
   "minVersion": "0.8",
   "mixins": [
+    "BlockAccessor",
     "BlockDynamicLiquidMixin",
     "BlockStaticLiquidMixin",
     "BlockVineMixin",
@@ -43,6 +44,7 @@
   ],
   "client": [
     "client.ActiveRenderInfoMixin",
+    "client.BiomeColorHelperMixin",
     "client.BlockLiquidMixin",
     "client.EntityLivingBaseClientMixin",
     "client.EntityOtherPlayerMPMixin",

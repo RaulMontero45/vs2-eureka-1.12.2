@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port;
 
+import io.github.raulmontero45.vs2port.block.SphereEntity;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.registry.EntityRegistry;
@@ -29,6 +30,7 @@ public class VS2Port {
             fail(client, "Valkyrien Skies' vs-core is missing", "Put the four vs-core jars in your mods folder. Get them here:");
         }
         EntityRegistry.registerModEntity(new ResourceLocation("vs2port", "ship_seat"), ShipSeat.class, "vs2port.ship_seat", 0, this, 80, 20, false);
+        EntityRegistry.registerModEntity(new ResourceLocation("vs2port", "vs_physics_entity"), SphereEntity.class, "vs2port.vs_physics_entity", 1, this, 160, 1, false);
         CoreManager.start(client, event.getModConfigurationDirectory().toPath().resolve("vs2port"));
     }
 

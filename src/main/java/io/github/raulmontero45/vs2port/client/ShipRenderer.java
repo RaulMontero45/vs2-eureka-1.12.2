@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.client;
 
+import io.github.raulmontero45.vs2port.api.ShipDrawListener;
+import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import io.github.raulmontero45.vs2port.ship.Ships;
@@ -203,6 +205,11 @@ public final class ShipRenderer {
             forEachChunk(ship, parts -> {
                 for (Section section : parts) if (section.layers[layer.ordinal()] != null) sections.add(section);
             });
+            // An addon's drawing expects the usual state
+            boolean heard = !ShipApi.drawListeners().isEmpty();
+            if (heard && started) disableArrays();
+            if (heard) started = false;
+            for (ShipDrawListener listener : ShipApi.drawListeners()) listener.before(ship, layer);
             for (Section section : sections) {
                 if (!started) enableArrays();
                 started = true;
@@ -220,6 +227,9 @@ public final class ShipRenderer {
                 GlStateManager.popMatrix();
                 drawn++;
             }
+            if (heard && started) disableArrays();
+            if (heard) started = false;
+            for (ShipDrawListener listener : ShipApi.drawListeners()) listener.after(ship, layer);
         }
         if (started) disableArrays();
         mc.entityRenderer.disableLightmap();

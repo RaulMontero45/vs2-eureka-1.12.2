@@ -35,6 +35,13 @@ public final class ShipApi {
         void changed(World world, Ship ship, BlockPos pos, IBlockState before, IBlockState after);
     }
 
+    public interface SplitListener {
+        /** @param blocks where they were on the old ship */
+        void split(World world, Ship ship, Ship newShip, Collection<BlockPos> blocks);
+    }
+
+    private static final List<SplitListener> SPLIT_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<ShipDrawListener> DRAW_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<BlockListener> BLOCK_LISTENERS = new CopyOnWriteArrayList<>();
 
     private ShipApi() { }
@@ -117,6 +124,12 @@ public final class ShipApi {
     /** Hears about every block that changes on a ship, also while the ship is being made. Game thread of the server. */
     public static void onBlockChange(BlockListener listener) { BLOCK_LISTENERS.add(listener); }
 
+    /** Hears when a part broke off a ship and became its own. Game thread of the server. */
+    public static void onSplit(SplitListener listener) { SPLIT_LISTENERS.add(listener); }
+
+    /** Only call this on the client. */
+    public static void onDraw(ShipDrawListener listener) { DRAW_LISTENERS.add(listener); }
+
     /** Runs 60 times a second on the physics thread, for pushing ships. It must not touch the world. */
     public static void onPhysicsTick(Consumer<PhysLevel> listener) {
         CoreManager.core().getPhysTickEvent().on((Consumer<PhysTickEvent>) event -> listener.accept(event.getWorld()));
@@ -148,6 +161,14 @@ public final class ShipApi {
     public static ShipDriver driverOf(long ship) {
         ShipServer ships = CoreManager.ships();
         return ships == null ? null : ships.getDrivers().get(ship);
+    }
+
+    /** For this mod only. */
+    public static List<ShipDrawListener> drawListeners() { return DRAW_LISTENERS; }
+
+    /** For this mod only. */
+    public static void shipSplit(World world, Ship ship, Ship newShip, Collection<BlockPos> blocks) {
+        for (SplitListener listener : SPLIT_LISTENERS) listener.split(world, ship, newShip, blocks);
     }
 
     /** For this mod only. */

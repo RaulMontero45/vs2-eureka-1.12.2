@@ -3,7 +3,9 @@ package io.github.raulmontero45.vs2port.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.client.ShipEffects;
+import org.joml.Vector3d;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.SoundManager;
 import net.minecraft.util.math.Vec3d;
@@ -32,7 +34,20 @@ public abstract class SoundManagerMixin {
     private boolean vs2port$follow(@Coerce SoundSystem system, String name, Operation<Boolean> original, @Local ISound sound) {
         Vec3d place = ShipEffects.placeOf(sound);
         if (place != null) system.setPosition(name, (float) place.x, (float) place.y, (float) place.z);
+        Vector3d speed = ShipEffects.speedOf(sound, place);
+        if (speed != null) system.setVelocity(name, (float) speed.x, (float) speed.y, (float) speed.z);
         return original.call(system, name);
+    }
+
+    @WrapOperation(method = "setListener(Lnet/minecraft/entity/Entity;F)V", remap = false, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/audio/SoundManager$SoundSystemStarterThread;setListenerPosition(FFF)V", remap = true))
+    private void vs2port$listener(@Coerce SoundSystem system, float x, float y, float z, Operation<Void> original) {
+        original.call(system, x, y, z);
+        // Off in this game version's sound library
+        system.changeDopplerFactor(VS2Config.enableDopplerEffect ? 1 : 0);
+        if (!VS2Config.enableDopplerEffect) return;
+        Vector3d speed = ShipEffects.speedOfListener();
+        system.setListenerVelocity((float) speed.x, (float) speed.y, (float) speed.z);
     }
 
     @Unique

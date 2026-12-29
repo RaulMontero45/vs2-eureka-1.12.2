@@ -18,6 +18,8 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.BlockPhysics`, `ship.BlockWeights` | Shape, weight and friction of every block |
 | `ship.ShipSplitter` | Makes ships of the parts that break off |
 | `ship.AirPockets` | Lets closed rooms lift a ship, if the settings say so |
+| `ship.PhysicsTiles` | Brings the physics tick to block entities |
+| `block.*` | VS2's blocks for trying things out, and its physics ball |
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
 | `ship.ShipLight` | Lights the blocks after they moved |
 | `ship.NewShips` | Holds back the disappearing blocks until players have the new ship, or the new blocks when a ship lands |
@@ -32,7 +34,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipPaths` | Shows ships to mobs that look for a way |
 | `ship.ShipEntities` | Brings what ship blocks make, such as dropped items, to where the ship appears |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
-| `api.ShipApi`, `api.ShipDriver` | What addons may use, see [addons.md](addons.md) |
+| `api.ShipApi`, `api.ShipDriver`, `api.ShipPhysics`, `api.PhysicsTile`, `api.WingBlock`, `api.ShipDrawListener` | What addons may use, see [addons.md](addons.md) |
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |
