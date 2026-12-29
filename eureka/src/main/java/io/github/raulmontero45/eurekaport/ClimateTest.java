@@ -22,6 +22,7 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.Biome;
 import org.joml.primitives.AABBdc;
@@ -213,6 +214,10 @@ public final class ClimateTest implements AutoTest.Step {
 
     private void lightning(WorldServer world) throws Exception {
         BlockPos column = new BlockPos(deck.getX() - 3, 0, deck.getZ() + 1);
+        // Lightning doesn't burn snow, and by now some lies on the deck
+        BlockPos struck = deck.add(-3, 1, 1);
+        VS2Port.LOGGER.info("[climate test] lightning would hit {}", world.getBlockState(struck));
+        for (BlockPos pos : BlockPos.getAllInBox(struck.add(-1, 0, -1), struck.add(1, 0, 1))) if (world.getBlockState(pos).getBlock() == Blocks.SNOW_LAYER) world.setBlockToAir(pos);
         // Its name is different in the released game
         BlockPos target = null;
         for (Method method : WorldServer.class.getDeclaredMethods()) {
@@ -238,6 +243,17 @@ public final class ClimateTest implements AutoTest.Step {
     private void liquids(WorldServer world) {
         // Not at the edge: water there only wants to go over it, so it stays where it is, as in VS2
         world.setBlockState(deck.add(0, 1, 1), Blocks.FLOWING_WATER.getDefaultState());
+        // It is so cold here that the source can freeze at any moment, and then the rest dries up
+        VS2Port.LOGGER.info("[climate test] without a lamp, the source can freeze: {}", world.canBlockFreezeNoWater(deck.add(0, 1, 1)));
+        // The core only keeps the ship's own chunks and those beside them. The corners go some time after the ship was made
+        for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2) {
+            net.minecraft.world.chunk.Chunk corner = world.getChunkProvider().getLoadedChunk((deck.getX() >> 4) + x, (deck.getZ() >> 4) + z);
+            if (corner != null) world.getChunkProvider().queueUnload(corner);
+        }
+        world.getChunkProvider().tick();
+        VS2Port.LOGGER.info("[climate test] all chunks around the ship are loaded: {}", world.isAreaLoaded(deck.add(0, 0, 1), 16));
+        world.setBlockState(deck.add(0, 0, 1), Blocks.GLOWSTONE.getDefaultState());
+        say(!world.canBlockFreezeNoWater(deck.add(0, 1, 1)), "a lamp on the ship keeps its water from freezing");
         // A pillar at the ship's corner, with a vine on its side
         BlockPos pillar = deck.add(-4, 5, -4);
         for (int y = 0; y < 3; y++) world.setBlockState(pillar.down(y), Blocks.PLANKS.getDefaultState(), 2);
@@ -265,6 +281,8 @@ public final class ClimateTest implements AutoTest.Step {
             if (!world.getBlockState(pos).getMaterial().isLiquid()) continue;
             if (pos.getX() < deck.getX() - 4 || pos.getX() > deck.getX() + 4 || pos.getZ() < deck.getZ() - 4 || pos.getZ() > deck.getZ() + 4) outside++; else inside++;
         }
+        int seen = Minecraft.getMinecraft().world.getLightFor(EnumSkyBlock.BLOCK, deck.add(0, 1, 1));
+        say(seen >= 10, "the player sees the lamp's light: " + seen);
         say(inside > 3 && outside == 0, "water flows to " + inside + " blocks on the ship and " + outside + " next to it, in " + box);
     }
 

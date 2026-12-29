@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -47,12 +48,12 @@ public abstract class ExplosionMixin {
         }
     }
 
-    /** All but item frames and the like were already hit from the world. */
+    /** All but what lives on the ship was already hit from the world. */
     @WrapOperation(method = "doExplosionA", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/World;getEntitiesWithinAABBExcludingEntity(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;"))
     private List<Entity> vs2port$hitOnce(World world, Entity except, AxisAlignedBB box, Operation<List<Entity>> original) {
         List<Entity> found = original.call(world, except, box);
-        if (vs2port$onShip) found.removeIf(entity -> !(entity instanceof EntityHanging));
+        if (vs2port$onShip) found.removeIf(entity -> !ShipyardEntities.isThere(entity));
         return found;
     }
 }

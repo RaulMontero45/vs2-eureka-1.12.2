@@ -30,12 +30,13 @@ public final class AutoTest {
     /** Addons put their own tests here. They run last, in the same world. */
     public static final List<Supplier<Step>> MORE = new ArrayList<>();
 
-    private static final int MAX_SECONDS = 450;
+    private static final int MAX_SECONDS = 700;
     /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
     private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
     /** And with -Dvs2port.autotest.until=5 as well, all from there to the sixth. */
     private static final int UNTIL = Integer.getInteger("vs2port.autotest.until", ONLY);
     /** For testing with two games: this one opens its world on that port, or joins the one that did. */
+    public static final boolean ON = Boolean.getBoolean("vs2port.autotest");
     public static final int HOST = Integer.getInteger("vs2port.autotest.host", 0);
     public static final int JOIN = Integer.getInteger("vs2port.autotest.join", 0);
     private static final String WORLD = "vs2port-autotest";

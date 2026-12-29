@@ -85,7 +85,9 @@ So is its command `/vs`. Choose ships by name, or with `@v` for all of them, `@v
 | `/vs get-air`, `/vs get-gravity` | |
 | `/vs perf-test spawn-ship-cube <size>`, `/vs perf-test jenga <size>` | Makes many ships at once to see how fast your computer is |
 
-Items tell their weight while F3+H is on, and F3 shows data about the ship you look at.
+Items tell their weight while F3+H is on, and F3 shows data about the ship you look at. F3+B draws the boxes, center of mass, axes, drag and lift of ships.
+
+Minecarts, armor stands, end crystals, item frames, paintings and arrows live on the ship and turn with it. Minecarts ride rails there, and continue in the world when they run off.
 
 ### Steering with Eureka
 
@@ -138,7 +140,8 @@ Missing from VS2:
 
 - Its support for specific mods, because those don't exist for 1.12.2
 - Its own network connection (UDP). Everything goes through Minecraft's
-- A way for other mods to give their blocks a shape of their own in the physics. It is always the block's usual shape
+- The data packs that tell which entities stay with a ship's blocks. Addons can choose that in code instead
+- Drawing the paths of mobs (`renderPathfinding`), because this version of the game can't draw them
 - Settings that VS2 has but never uses, such as `defaultBlockHardness` and `recommendSlugsInMcCommands`
 - Everything about things 1.12.2 doesn't have, such as bees, sculk and raids
 
@@ -161,8 +164,6 @@ Different on purpose:
   works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials.
-- With the other physics engines, PhysX and Jolt, ships that have just been made sometimes ignore what pushes them. We don't know why.
-  Flying and sailing passed the tests with Jolt, but better stay with the default.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.

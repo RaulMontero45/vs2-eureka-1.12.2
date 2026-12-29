@@ -31,13 +31,18 @@ public final class ShipDragger {
         List<Entity> riders = null;
         for (Entity entity : world.loadedEntityList) {
             if (((ShipRider) entity).vs2port$getShip() == null && ((ShipRider) entity).vs2port$getSpot() == null
-                && ((ShipRider) entity).vs2port$getReported() == null && !(entity instanceof ShipSeat)) continue;
+                && ((ShipRider) entity).vs2port$getReported() == null && !(entity instanceof ShipSeat)
+                && !(entity.isBeingRidden() && ShipyardEntities.isThere(entity))) continue;
             if (riders == null) riders = new ArrayList<>();
             riders.add(entity);
         }
         if (riders != null) for (Entity entity : riders) {
             if (entity instanceof ShipSeat) {
                 ((ShipSeat) entity).follow();
+                continue;
+            }
+            if (ShipyardEntities.isThere(entity)) {
+                ShipyardEntities.follow(entity);
                 continue;
             }
             ShipRider rider = (ShipRider) entity;

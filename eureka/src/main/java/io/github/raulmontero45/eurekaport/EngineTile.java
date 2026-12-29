@@ -1,5 +1,7 @@
 package io.github.raulmontero45.eurekaport;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.inventory.ItemStackHelper;
@@ -41,6 +43,15 @@ public class EngineTile extends TileEntity implements ITickable, ISidedInventory
     /** For other mods' engines. */
     protected EngineStats getStats() { return EngineStats.DEFAULT; }
 
+    /** Tanks that pipes can fill. The menu shows the first on the left and the second on the right. Save them yourself. */
+    public List<EngineTank> getTanks() { return List.of(); }
+
+    /** Whether it may burn fuel in this tick, for example only with water. */
+    protected boolean canBurn() { return true; }
+
+    /** Runs for every tick of fuel that burns. */
+    protected void onBurnTick() { }
+
     public int getHeatLevel() { return heatLevel; }
     public int getFuelLeft() { return fuelLeft; }
     public int getFuelTotal() { return fuelTotal; }
@@ -53,10 +64,13 @@ public class EngineTile extends TileEntity implements ITickable, ISidedInventory
         boolean powered = world.isBlockPowered(pos);
         if (powered && EurekaConfig.engineRedstoneBehaviorPause) return;
         // A redstone signal stops the feeding
-        if (!powered) {
+        if (!powered && canBurn()) {
             if (fuelLeft > 0) {
                 boolean heating = heat <= maxEffectiveFuel;
-                if (heating || !EurekaConfig.engineFuelSaving) fuelLeft--;
+                if (heating || !EurekaConfig.engineFuelSaving) {
+                    fuelLeft--;
+                    onBurnTick();
+                }
                 if (heating) heat += (100 * EurekaConfig.engineHeatChangeExponent - heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatGain * getStats().heatGainMultiplier();
                 if (!items.get(0).isEmpty() && lastFuelValue <= EurekaConfig.engineMinCapacity - fuelLeft) consumeFuel();
             } else {
@@ -168,7 +182,16 @@ public class EngineTile extends TileEntity implements ITickable, ISidedInventory
     public int fill(FluidStack fluid, boolean really) {
         if (fluid == null || fluid.amount <= 0 || fluid.tag != null) return 0;
         float perMillibucket = ticksPerMillibucket(fluid);
-        if (perMillibucket <= 0) return 0;
+        int burned = perMillibucket <= 0 ? 0 : burn(fluid, perMillibucket, really);
+        if (burned > 0) return burned;
+        for (EngineTank tank : getTanks()) {
+            int filled = tank.fill(fluid.getFluid(), fluid.amount, really);
+            if (filled > 0) return filled;
+        }
+        return 0;
+    }
+
+    private int burn(FluidStack fluid, float perMillibucket, boolean really) {
         // Room for something in any case once it is empty, even for very strong fuels
         int room = Math.max(EurekaConfig.engineMinCapacity - fuelLeft, fuelLeft <= 0 ? (int) Math.ceil(perMillibucket) : 0);
         int taken = Math.max(0, Math.min(fluid.amount, (int) (room / perMillibucket)));
@@ -183,7 +206,15 @@ public class EngineTile extends TileEntity implements ITickable, ISidedInventory
 
     @Override public FluidStack drain(FluidStack fluid, boolean really) { return null; }
     @Override public FluidStack drain(int amount, boolean really) { return null; }
-    @Override public IFluidTankProperties[] getTankProperties() { return new IFluidTankProperties[] {fuelIntake}; }
+
+    @Override
+    public IFluidTankProperties[] getTankProperties() {
+        List<IFluidTankProperties> all = new ArrayList<>(List.of(fuelIntake));
+        for (EngineTank tank : getTanks()) all.add(new FluidTankProperties(tank.getContent(), tank.getCapacity(), true, false) {
+            @Override public boolean canFillFluidType(FluidStack fluid) { return fluid != null && fluid.tag == null && tank.isValid(fluid.getFluid()); }
+        });
+        return all.toArray(new IFluidTankProperties[0]);
+    }
 
     private final IFluidTankProperties fuelIntake = new FluidTankProperties(null, 1000, true, false) {
         @Override public boolean canFillFluidType(FluidStack fluid) { return fluid != null && fluid.tag == null && ticksPerMillibucket(fluid) > 0; }

@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.DragController;
+import org.joml.Vector3dc;
 import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
@@ -40,12 +43,25 @@ public final class ShipServer {
 
     public static final LevelYRange Y_RANGE = new LevelYRange(0, 255);
 
-    /** The end of the air, and the sea level. From VS2's vs_dimension_parameters, or its defaults for other dimensions. */
     public static void addDimension(VsiShipWorld ships, World world) {
-        int dimension = world.provider.getDimension();
-        double top = dimension == 0 ? 2000 : dimension == -1 ? 256 : dimension == 1 ? -1 : 962;
-        double sea = dimension == 0 ? 62 : dimension == -1 ? 31 : dimension == 1 ? 0 : 63;
-        ships.addDimension(dimensionId(world), Y_RANGE, new Vector3d(0, -10, 0), sea, top);
+        double[] parameters = dimensionParameters(world.provider.getDimension());
+        ships.addDimension(dimensionId(world), Y_RANGE, new Vector3d(parameters[2], parameters[3], parameters[4]), parameters[1], parameters[0]);
+    }
+
+    /** The end of the air, the sea level and the gravity. VS2 reads these from vs_dimension_parameters in data packs. */
+    public static double[] dimensionParameters(int dimension) {
+        for (String line : VS2Config.dimensionParameters) {
+            String[] parts = line.split(",");
+            try {
+                if (Integer.parseInt(parts[0].trim()) != dimension) continue;
+                double[] found = new double[5];
+                for (int i = 0; i < 5; i++) found[i] = Double.parseDouble(parts[i + 1].trim());
+                return found;
+            } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+                VS2Port.LOGGER.error("Can't read \"{}\" in dimensionParameters. It needs six numbers", line);
+            }
+        }
+        return new double[] {962, 63, 0, -10, 0};
     }
 
     private final VsiCore core;
@@ -89,6 +105,13 @@ public final class ShipServer {
     public MinecraftServer getServer() { return server; }
     public VsiPipeline getPipeline() { return pipeline; }
     public ShipSplitter getSplitter() { return splitter; }
+
+    /** What slows a ship down and lifts it. VS2's DragInfoReporter. */
+    public record Forces(Vector3dc drag, Vector3dc lift) { }
+
+    private final Map<Long, Forces> forces = new ConcurrentHashMap<>();
+
+    public Map<Long, Forces> forces() { return forces; }
 
     /** May be called from any thread. */
     public void setPaused(boolean paused) {
@@ -211,6 +234,11 @@ public final class ShipServer {
         });
         if (ShipSplitter.isOn()) splitter.tick(worlds);
         PhysicsTiles.update();
+        forces.keySet().removeIf(id -> ships.getLoadedShips().getById(id) == null);
+        for (LoadedServerShip ship : ships.getLoadedShips()) {
+            DragController drag = ship.getDragController();
+            if (drag != null) forces.put(ship.getId(), new Forces(new Vector3d(drag.getDragForce()), new Vector3d(drag.getLiftForce())));
+        }
         for (WorldTerrain terrain : worlds.values()) terrain.updateWings(ships);
         pipeline.postTickGame();
         newShips.tick(server.getTickCounter());

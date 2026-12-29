@@ -1,5 +1,12 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.entity.item.EntityItem;
+import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -44,6 +51,7 @@ public abstract class EntityMixin implements ShipRider {
     @Unique private ShipSpot vs2port$reported;
     @Unique private boolean vs2port$hitWall;
     @Unique private boolean vs2port$landed;
+    @Unique private float vs2port$walked;
     @Unique private boolean vs2port$sealed;
 
     @Override public Long vs2port$getShip() { return vs2port$ship; }
@@ -63,6 +71,8 @@ public abstract class EntityMixin implements ShipRider {
         Entity self = (Entity) (Object) this;
         vs2port$hitWall = false;
         vs2port$landed = false;
+        vs2port$walked += (float) (Math.sqrt(x * x + y * y + z * z) * 0.6);
+        if (ShipyardEntities.leaveShip(self, vs2port$walked)) vs2port$walked = 0;
         if (!self.noClip && ShipCollision.isWaitingForShip(self)) ci.cancel();
     }
 
@@ -124,6 +134,32 @@ public abstract class EntityMixin implements ShipRider {
         Entity self = (Entity) (Object) this;
         BlockPos onShip = ShipBlocksNearby.standingOn(self.world, self.posX, self.posY - 0.2, self.posZ);
         return onShip == null ? pos : onShip;
+    }
+
+    /** The rider of a chair that stays among the ship's blocks. */
+    @WrapOperation(method = "updateRidden", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;updatePassenger(Lnet/minecraft/entity/Entity;)V"))
+    private void vs2port$rideOnShip(Entity vehicle, Entity rider, Operation<Void> original) {
+        original.call(vehicle, rider);
+        ShipyardEntities.bringRider(vehicle, rider);
+    }
+
+    /** Riders are saved together with what they ride, and the game removes those that are not in the same chunk. */
+    @Inject(method = "writeToNBT", at = @At("RETURN"))
+    private void vs2port$saveWithVehicle(NBTTagCompound tag, CallbackInfoReturnable<NBTTagCompound> cir) {
+        Entity self = (Entity) (Object) this;
+        Entity vehicle = self.getRidingEntity();
+        if (vehicle == null || self instanceof EntityPlayer || !ShipyardEntities.isThere(vehicle)) return;
+        NBTTagList at = new NBTTagList();
+        for (double part : new double[] {vehicle.posX, vehicle.posY, vehicle.posZ}) at.appendTag(new NBTTagDouble(part));
+        tag.setTag("Pos", at);
+    }
+
+    /** What a mob drops on a moving ship moves with it. From VS2's thrown_velocity. */
+    @Inject(method = "entityDropItem(Lnet/minecraft/item/ItemStack;F)Lnet/minecraft/entity/item/EntityItem;", at = @At("RETURN"))
+    private void vs2port$dropOnShip(ItemStack stack, float height, CallbackInfoReturnable<EntityItem> cir) {
+        if (cir.getReturnValue() == null) return;
+        ((ShipRider) cir.getReturnValue()).vs2port$setShip(ShipRider.shipOf((Entity) (Object) this));
+        ((ShipRider) cir.getReturnValue()).vs2port$setTicksSinceTouch(0);
     }
 
     @Inject(method = "doBlockCollisions", at = @At("TAIL"))

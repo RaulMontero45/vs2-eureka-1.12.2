@@ -282,8 +282,10 @@ public final class ShipRenderer {
                     int light = entity.getBrightnessForRender();
                     OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
                     GlStateManager.color(1, 1, 1, 1);
-                    mc.getRenderManager().renderEntity(entity, entity.posX - pos.getX(), entity.posY - pos.getY(), entity.posZ - pos.getZ(),
-                        entity.rotationYaw, partialTicks, false);
+                    // Unlike item frames, minecarts move
+                    mc.getRenderManager().renderEntity(entity, between(entity.lastTickPosX, entity.posX, partialTicks) - pos.getX(),
+                        between(entity.lastTickPosY, entity.posY, partialTicks) - pos.getY(), between(entity.lastTickPosZ, entity.posZ, partialTicks) - pos.getZ(),
+                        (float) between(entity.prevRotationYaw, entity.rotationYaw, partialTicks), partialTicks, false);
                     GlStateManager.popMatrix();
                 }
             });
@@ -292,6 +294,8 @@ public final class ShipRenderer {
         if (cull) GlStateManager.enableCull(); else GlStateManager.disableCull();
         mc.entityRenderer.disableLightmap();
     }
+
+    private static double between(double before, double now, float partialTicks) { return before + (now - before) * partialTicks; }
 
     private static void drawCrackedTile(TileEntityRendererDispatcher dispatcher, TileEntity tile, float partialTicks, int stage) {
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.SRC_COLOR,

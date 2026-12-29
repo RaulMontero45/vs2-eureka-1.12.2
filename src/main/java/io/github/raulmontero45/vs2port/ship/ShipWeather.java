@@ -36,6 +36,8 @@ public final class ShipWeather {
         Ship ship = Ships.owning(world, column);
         if (ship == null) return top;
         BlockPos there = toWorld(ship, top);
+        // Newer versions see nothing where the ground is not loaded. Here, asking would load it, along the whole way of a ship that flies alone
+        if (!world.isBlockLoaded(there)) return top;
         return world.getChunk(there).getPrecipitationHeight(there).getY() > there.getY() ? NOWHERE : top;
     }
 

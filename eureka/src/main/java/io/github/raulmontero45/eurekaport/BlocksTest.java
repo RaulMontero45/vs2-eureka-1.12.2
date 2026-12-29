@@ -42,9 +42,7 @@ public final class BlocksTest extends ServerSteps {
     public BlocksTest() {
         super("blocks test");
         steps.add(() -> {
-            player.capabilities.isFlying = true;
-            player.sendPlayerAbilities();
-            player.connection.setPlayerLocation(AT.getX() + 5.5, AT.getY() + 8, AT.getZ() - 8.5, 0, 40);
+            hover(AT.getX() + 5.5, AT.getY() + 8, AT.getZ() - 8.5, 0, 40);
             return true;
         });
         steps.add(() -> waited > 40);
@@ -57,6 +55,8 @@ public final class BlocksTest extends ServerSteps {
         steps.add(() -> { speed = ship.getVelocity().z(); return true; });
         steps.add(() -> waited > 10);
         steps.add(() -> { say(ship.getVelocity().z() <= speed + 0.01, "and stops without a signal: " + speed + ", then " + ship.getVelocity().z()); clear(); wings(); return true; });
+        // A ship that was only just made isn't in the physics yet, and what pushes it is lost, like in VS2
+        steps.add(() -> waited > 10);
         steps.add(() -> { fly(plain); fly(ship); return true; });
         steps.add(() -> waited > 10);
         steps.add(() -> { wingsEnd(); return true; });
@@ -162,7 +162,8 @@ public final class BlocksTest extends ServerSteps {
         });
         steps.add(() -> {
             ShipPhysics.of(ship.getChunkClaimDimension()).push(ship.getId(), s -> s.applyWorldTorque(new Vector3d(axis).mul(2000)));
-            return waited > 30;
+            // The core holds new ships with joints still for 5 seconds
+            return waited > 30 && ship.getAngularVelocity().dot(axis) > 0.25 || waited > 250;
         });
         steps.add(() -> {
             say(tile().getJoint() != null && off() < 0.1, name + ": holds, off by " + off());
@@ -181,7 +182,7 @@ public final class BlocksTest extends ServerSteps {
             world.setBlockToAir(block);
             return true;
         });
-        steps.add(() -> waited > 20);
+        steps.add(() -> waited > 20 && ship.getVelocity().y() < -1 || waited > 250);
         steps.add(() -> {
             say(ship.getVelocity().y() < -1, name + ": falls without it: " + ship.getVelocity().y());
             clear();
@@ -220,7 +221,7 @@ public final class BlocksTest extends ServerSteps {
         again.setPosition(again.posX - 3, again.posY, again.posZ);
         say(world.spawnEntity(again), "a saved ball comes back");
         ball = again;
-        player.connection.setPlayerLocation(AT.getX() + 4, AT.getY() + 2.5, AT.getZ() - 3, 0, 40);
+        hover(AT.getX() + 4, AT.getY() + 2.5, AT.getZ() - 3, 0, 40);
     }
 
     private void picture() {
@@ -235,7 +236,7 @@ public final class BlocksTest extends ServerSteps {
     private void perf(String what, int wanted) {
         long before = shipCount();
         ServerShip last = newest();
-        player.connection.setPlayerLocation(AT.getX() + 5.5, AT.getY() + 20, AT.getZ() + 0.5, 0, -30);
+        hover(AT.getX() + 5.5, AT.getY() + 20, AT.getZ() + 0.5, 0, -30);
         String text = answer("vs perf-test " + what);
         say(shipCount() - before == wanted, "perf-test " + what + ": " + text);
         for (ServerShip one : CoreManager.ships().getShips().getAllShips()) if (last == null || one.getId() > last.getId()) mine.add(one);

@@ -1,5 +1,11 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import org.valkyrienskies.core.api.ships.Ship;
+import io.github.raulmontero45.vs2port.ship.Ships;
+import io.github.raulmontero45.vs2port.ship.ShipRider;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import io.github.raulmontero45.vs2port.ship.ShipEntities;
+import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
@@ -33,6 +39,15 @@ public abstract class EntityLivingBaseMixin {
         }
     }
 
+    /** What lives on ships is seen where it appears. */
+    @WrapMethod(method = "canEntityBeSeen")
+    private boolean vs2port$seeOnShips(Entity other, Operation<Boolean> original) {
+        Entity self = (Entity) (Object) this;
+        if (!ShipyardEntities.isThere(self) && !ShipyardEntities.isThere(other)) return original.call(other);
+        return self.world.rayTraceBlocks(ShipEntities.toWorld(self.world, self.posX, self.posY + self.getEyeHeight(), self.posZ),
+            ShipEntities.toWorld(other.world, other.posX, other.posY + other.getEyeHeight(), other.posZ), false, true, false) == null;
+    }
+
     /** Ice on ships is slippery. */
     @WrapOperation(method = "travel", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/World;getBlockState(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/state/IBlockState;"))
@@ -45,6 +60,21 @@ public abstract class EntityLivingBaseMixin {
     /** Who leaves the seat stays there. The game would look for solid ground nearby, and doesn't know the ship. */
     @Inject(method = "dismountEntity", at = @At("HEAD"), cancellable = true)
     private void vs2port$leaveSeat(Entity vehicle, CallbackInfo ci) {
+        if (ShipyardEntities.isThere(vehicle)) {
+            Vec3d at = new Vec3d(vehicle.posX, vehicle.posY + vehicle.height, vehicle.posZ);
+            Ship ship = Ships.owning(vehicle.world, vehicle.getPosition());
+            if (ship != null) {
+                // Where it will be in two ticks, and from there on the ship carries them. From VS2's MixinServerPlayer
+                Vec3d before = Ships.transform(ship.getPrevTickTransform().getShipToWorld(), at);
+                Vec3d now = Ships.transform(ship.getShipToWorld(), at);
+                at = now.add(now.subtract(before).scale(2));
+                ((ShipRider) this).vs2port$setShip(ship.getId());
+                ((ShipRider) this).vs2port$setTicksSinceTouch(0);
+            }
+            ((EntityLivingBase) (Object) this).setPositionAndUpdate(at.x, at.y, at.z);
+            ci.cancel();
+            return;
+        }
         if (!(vehicle instanceof ShipSeat)) return;
         ((Entity) (Object) this).setPositionAndUpdate(vehicle.posX, vehicle.posY + 0.05, vehicle.posZ);
         ci.cancel();

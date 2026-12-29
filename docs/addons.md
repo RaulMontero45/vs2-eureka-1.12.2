@@ -8,7 +8,7 @@ says what it does and on which side it works. It is still early, so it may chang
 
 Start from [CleanroomModTemplate](https://github.com/CleanroomMC/CleanroomModTemplate) and put the VS2 port's jar from the
 [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases) into `libs`. You need
-version `0.6.0-alpha` or later. Then add this to `build.gradle`:
+version `0.7.0-alpha` or later. Then add this to `build.gradle`:
 
 ```groovy
 repositories {
@@ -79,6 +79,10 @@ public class ShipStick {
 
 - **What blocks make appears at the ship by itself**: sounds, particles, and entities such as dropped items. Make them at
   the block's own position in the shipyard, like in any other mod.
+- **Some entities live on the ship**, among its blocks: minecarts, armor stands, end crystals, item frames, paintings, seats, and arrows
+  that stick in it. Their position is in the shipyard, but whoever rides them is in the world. This happens to all entities
+  with "seat" or "chair" in their name. For others, use `ShipApi.stayWithBlocks`.
+- **Don't push a ship in the tick that made it.** The physics doesn't know it yet, so the push is lost. Wait a few ticks.
 
 ## More than ShipApi
 
@@ -90,6 +94,10 @@ All of these are in the same [`api` folder](../src/main/java/io/github/raulmonte
 | `PhysicsTile` | A block entity that gets the physics tick by itself, like the thruster |
 | `WingBlock` | A block that lifts the ship when it moves fast |
 | `ShipPhysics` | Pushes ships from the game thread, and joins them with hinges and other joints. Joints are classes of vs-core's `internal` jar, so add `compileOnly 'org.valkyrienskies.core:internal:1.1.0+2d6eb6ff55'` |
+| `PhysicsEntity` | An entity that gets the physics tick by itself |
+| `BlockStateRegistry` | Gives your blocks a shape, friction or bounciness of their own in the physics, or makes them a liquid. Register it with `ShipApi.onRegisterBlockStates` before a world opens |
+| `CopyableBlock` | A block that remembers places or ships, and learns the new ones when it becomes part of a ship or of the ground |
+| `AssemblyListener` | Hears when blocks become a ship or ground again. Register it with `ShipApi.onAssembly` |
 | `ShipDrawListener` | Hears when a ship is drawn, to draw more. Register it with `ShipApi.onDraw` |
 
 A joint is not saved. Do it like the [hinge](../src/main/java/io/github/raulmontero45/vs2port/block/HingeTile.java), which
@@ -99,5 +107,6 @@ makes it again after loading.
 
 [`EurekaApi`](../eureka/src/main/java/io/github/raulmontero45/eurekaport/EurekaApi.java) is translated from Eureka's own API. Your
 blocks can give a ship engine power, steer it, ask for a height change, or change the redstone signal that floaters and
-ballast see. For an engine of your own, extend `EngineTile` and return your `EngineStats` from `getStats`. How much engine
-power arrives, and engines of other mods, are not tested. The rest is.
+ballast see. For an engine of your own, extend `EngineTile`, return your `EngineStats` from `getStats`, and don't forget to
+register your block entity. It can have tanks that pipes fill, such as water for a steam engine: return them from `getTanks`, and
+its menu shows the first two. `canBurn` and `onBurnTick` let it need and use what is in them. All of this is tested with pretend addons, not with real ones.

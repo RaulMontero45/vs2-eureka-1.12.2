@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.api;
 
+import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.BlockPhysics;
 import io.github.raulmontero45.vs2port.ship.ShipBuilder;
@@ -41,6 +42,7 @@ public final class ShipApi {
     }
 
     private static final List<SplitListener> SPLIT_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<AssemblyListener> ASSEMBLY_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<ShipDrawListener> DRAW_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<BlockListener> BLOCK_LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -121,6 +123,19 @@ public final class ShipApi {
         BlockPhysics.setWeight(block, kilograms, friction, elasticity);
     }
 
+    /**
+     * Whether entities of this kind stay among the ship's blocks, like an item frame, or move to where the ship appears, like
+     * a dropped item. Whoever rides one that stays is in the world. Unless told otherwise, those with "seat" or "chair" in
+     * their name stay. Call it on both sides.
+     */
+    public static void stayWithBlocks(Class<? extends Entity> type, boolean stays) { ShipyardEntities.choose(type, stays); }
+
+    /** Hears when blocks become a ship, or a ship becomes blocks. Game thread of the server. */
+    public static void onAssembly(AssemblyListener listener) { ASSEMBLY_LISTENERS.add(listener); }
+
+    /** Gives blocks their own shape in the physics. Call before a world opens; the listener runs once, when the first one does. */
+    public static void onRegisterBlockStates(Consumer<BlockStateRegistry> listener) { BlockPhysics.onRegister(listener); }
+
     /** Hears about every block that changes on a ship, also while the ship is being made. Game thread of the server. */
     public static void onBlockChange(BlockListener listener) { BLOCK_LISTENERS.add(listener); }
 
@@ -162,6 +177,9 @@ public final class ShipApi {
         ShipServer ships = CoreManager.ships();
         return ships == null ? null : ships.getDrivers().get(ship);
     }
+
+    /** For this mod only. */
+    public static List<AssemblyListener> assemblyListeners() { return ASSEMBLY_LISTENERS; }
 
     /** For this mod only. */
     public static List<ShipDrawListener> drawListeners() { return DRAW_LISTENERS; }

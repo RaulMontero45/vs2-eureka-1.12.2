@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import net.minecraft.entity.Entity;
 import io.github.raulmontero45.vs2port.VS2Config;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -53,10 +54,21 @@ public abstract class NetHandlerPlayServerMixin {
         return original.call(world, box) || Ships.touching(world, box).iterator().hasNext();
     }
 
+    @WrapOperation(method = "processTryUseItemOnBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/EntityPlayerMP;getDistanceSq(DDD)D"))
+    private double vs2port$reachAnyBlock(EntityPlayerMP player, double x, double y, double z, Operation<Double> original) {
+        return VS2Config.enableInteractDistanceChecks ? original.call(player, x, y, z) : 0;
+    }
+
+    @WrapOperation(method = "processUseEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/EntityPlayerMP;getDistanceSq(Lnet/minecraft/entity/Entity;)D"))
+    private double vs2port$reachAnyEntity(EntityPlayerMP player, Entity entity, Operation<Double> original) {
+        return VS2Config.enableInteractDistanceChecks ? original.call(player, entity) : 0;
+    }
+
     /** The distance to the block a player digs. The game measures from 1.5 above the feet. */
     @ModifyVariable(method = "processPlayerDigging", at = @At("STORE"), index = 10)
     private double vs2port$digOnShips(double distance, CPacketPlayerDigging packet) {
         EntityPlayerMP player = ((NetHandlerPlayServer) (Object) this).player;
+        if (!VS2Config.enableInteractDistanceChecks) return 0;
         BlockPos pos = packet.getPosition();
         Ship ship = Ships.owning(player.world, pos);
         if (ship == null) return distance;

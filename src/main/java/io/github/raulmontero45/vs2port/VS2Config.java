@@ -68,6 +68,12 @@ public final class VS2Config {
     @Config.Comment("By default, the server checks that player movement is legal. Players on ships move illegally, so this option disables that check near ships")
     public static boolean enableMovementChecks = false;
 
+    @Config.Comment("By default, the server checks that players only reach blocks and entities nearby. On extremely large ships that can refuse blocks that are close enough. Turning it off lets cheaters break blocks from far away")
+    public static boolean enableInteractDistanceChecks = true;
+
+    @Config.Comment({"Air and gravity of each dimension, as: dimension, height where the air ends, sea level, gravity in x, y and z.", "Other dimensions get 962, 63, 0, -10, 0. Players need the same settings as their server"})
+    public static String[] dimensionParameters = {"0, 2000, 62, 0, -10, 0", "-1, 256, 31, 0, -10, 0", "1, -1, 0, 0, -10, 0"};
+
     @Config.Comment("If true, teleportation into the shipyard is redirected to the ship it belongs to instead")
     public static boolean transformTeleports = true;
 

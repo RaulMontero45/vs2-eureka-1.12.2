@@ -18,7 +18,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.BlockPhysics`, `ship.BlockWeights` | Shape, weight and friction of every block |
 | `ship.ShipSplitter` | Makes ships of the parts that break off |
 | `ship.AirPockets` | Lets closed rooms lift a ship, if the settings say so |
-| `ship.PhysicsTiles` | Brings the physics tick to block entities |
+| `ship.PhysicsTiles` | Brings the physics tick to block entities and entities |
 | `block.*` | VS2's blocks for trying things out, and its physics ball |
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
 | `ship.ShipLight` | Lights the blocks after they moved |
@@ -33,8 +33,9 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipExplosions` | Lets explosions push ships |
 | `ship.ShipPaths` | Shows ships to mobs that look for a way |
 | `ship.ShipEntities` | Brings what ship blocks make, such as dropped items, to where the ship appears |
+| `ship.ShipyardEntities` | Decides which entities stay with their block, and puts who sits on them into the world |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
-| `api.ShipApi`, `api.ShipDriver`, `api.ShipPhysics`, `api.PhysicsTile`, `api.WingBlock`, `api.ShipDrawListener` | What addons may use, see [addons.md](addons.md) |
+| `api.ShipApi`, `api.ShipDriver`, `api.ShipPhysics`, `api.PhysicsTile`, `api.WingBlock`, `api.ShipDrawListener`, `api.PhysicsEntity`, `api.BlockStateRegistry`, `api.CopyableBlock`, `api.AssemblyListener` | What addons may use, see [addons.md](addons.md) |
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
 | `client.ShipClient` | The ships as the player's game knows them |
@@ -46,6 +47,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand`, `VsCommand` | `/vs2`, and VS2's own `/vs` |
 | `ShipItems` | VS2's tools |
+| `client.ShipOutlines` | Draws the boxes, center of mass and forces of ships with F3+B |
 | `client.ShipInfo` | Weights in tooltips, the F3 screen and VS2's debug text |
 | `ShipTest`, `client.ShipViewTest`, `client.ShipPlayTest`, `AutoTest` | The in-game test |
 
@@ -185,6 +187,7 @@ translated from the VS2 class for the same feature:
   plates search for entities in the shipyard, so the search moves to where the ship is.
 - `EntityPlayerMixin`, `PlayerListMixin`: beds. `EntityCreatureMixin`, `RenderLivingMixin`: leashes.
 - `ExplosionMixin`: runs the explosion again among each ship's blocks, without hurting anyone twice, and pushes the ship.
+- `BlockFireMixin`: fire spreads between ships and what is around them, and water there puts it out.
 - `BlockStaticLiquidMixin`: lava sets fire to ships, and the other way around.
 - `BlockDynamicLiquidMixin`, `BlockVineMixin`: liquids and vines stay inside the box around the ship's blocks. Otherwise
   they would make the ship endlessly bigger.
@@ -193,8 +196,12 @@ translated from the VS2 class for the same feature:
 - `WorldEntitySpawnerMixin`: mobs appear on ships. The game only looks around players, so this adds the ships' chunks.
 - `EntityPlayerMPMixin`, `EntityLivingMixin`: players and mobs that are saved on a ship come back on it, also if it moved.
 - `PlayerChunkMapEntryMixin`: plants grow on ships.
-- `EntityTrackerEntryMixin`, `client.ShipAim`, `ShipRenderer`: item frames, paintings and leash knots stay in the shipyard. These
-  send them to players, let players aim at them, and draw them.
+- `ShipyardEntities` decides what lives in the shipyard: minecarts, armor stands, end crystals, item frames, paintings, leash
+  knots and seats. `EntityTrackerEntryMixin`, `client.ShipAim` and `ShipRenderer` send them to players, let players aim at them,
+  and draw them. `WorldMixin` lets searches in the world find them, and `EntityMixin` moves a minecart that runs off the
+  ship into the world.
+- `EntityArrowMixin`: an arrow that hits a ship moves to the shipyard, and back when its block is gone. With
+  `EntityThrowableMixin` and `ProjectileHelperMixin`, shots hit what lives on ships.
 - `SealedAir`, used by `EntityMixin`, `client.ActiveRenderInfoMixin` and `client.BlockLiquidMixin`: closed rooms stay dry if the
   settings say so. The core searches for these rooms, but with its `enableWorldConnectivity` off it ignores single block
   changes, also on ships. `ChangedSections` therefore forces it to look at the changed sections again, once per tick.
@@ -207,7 +214,7 @@ When you add something here, look for it in VS2's `mixin/feature` folder first.
 A furnace crackles, a chest drops its content, and dynamite falls out of a dispenser, all at the block's position in the
 shipyard. Rather than change every block, these are moved at the few places that all of them go through:
 
-- `WorldMixin` moves entities when they are added to the world. Paintings and item frames stay, because they belong to a block.
+- `WorldMixin` moves entities when they are added to the world. What lives on the ship stays, see `ShipyardEntities`.
 - `SoundManagerMixin` answers where a sound comes from, every tick, so it moves with the ship.
 - `RenderGlobalMixin` and `ParticleManagerMixin` move particles, and `ParticleMixin` lets them land on ships.
 - `WorldClientMixin` picks random ship blocks near the player to animate, like the game does around the player.

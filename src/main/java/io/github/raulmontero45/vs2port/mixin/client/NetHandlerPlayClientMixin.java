@@ -1,5 +1,10 @@
 package io.github.raulmontero45.vs2port.mixin.client;
 
+import net.minecraft.entity.Entity;
+import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
+import io.github.raulmontero45.vs2port.CoreManager;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.network.play.server.SPacketUnloadChunk;
 import net.minecraft.world.World;
 import net.minecraft.client.Minecraft;
@@ -54,5 +59,12 @@ public abstract class NetHandlerPlayClientMixin {
     @Inject(method = "handleUpdateTileEntity", at = @At(value = "INVOKE", target = VS2PORT$ON_THREAD, shift = At.Shift.AFTER), cancellable = true)
     private void vs2port$waitWithContents(SPacketUpdateTileEntity packet, CallbackInfo ci) {
         if (SeamlessChunksManager.queue(packet.getPos().getX() >> 4, packet.getPos().getZ() >> 4, packet)) ci.cancel();
+    }
+
+    /** Something moved onto a ship or off it. The game would let it glide there, all the way from where ship blocks are kept. */
+    @WrapOperation(method = "handleEntityTeleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;setPositionAndRotationDirect(DDDFFIZ)V"))
+    private void vs2port$switchAtOnce(Entity entity, double x, double y, double z, float yaw, float pitch, int steps, boolean teleport, Operation<Void> original) {
+        if (ShipyardEntities.isThere(entity) != CoreManager.isShipyard((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) entity.setLocationAndAngles(x, y, z, yaw, pitch);
+        original.call(entity, x, y, z, yaw, pitch, steps, teleport);
     }
 }

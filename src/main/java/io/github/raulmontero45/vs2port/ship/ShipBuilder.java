@@ -2,10 +2,15 @@ package io.github.raulmontero45.vs2port.ship;
 
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Port;
+import io.github.raulmontero45.vs2port.api.AssemblyListener;
+import io.github.raulmontero45.vs2port.api.CopyableBlock;
+import io.github.raulmontero45.vs2port.api.ShipApi;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.server.management.PlayerChunkMapEntry;
@@ -116,7 +121,7 @@ public final class ShipBuilder {
         CoreManager.ships().newShips().pauseUpdates(world, blocks, targets);
         // Hold it until it is complete and in its place, like VS2
         ship.setStatic(true);
-        move(world, blocks, targets, Rotation.NONE);
+        Runnable moved = move(world, blocks, targets, Rotation.NONE, source, ship);
         // The core places a ship by its center of mass, which only now is known. Without this, the ship would jump to its light side
         Vector3d center = new Vector3d(ship.getInertiaData().getCenterOfMass());
         if (center.isFinite()) {
@@ -128,6 +133,7 @@ public final class ShipBuilder {
                     new Vector3d(newScale), center)));
         }
         ship.setStatic(false);
+        moved.run();
         return ship;
     }
 
@@ -141,6 +147,8 @@ public final class ShipBuilder {
         // Jolt keeps a ship still for good if it had no blocks at first
         ship.setStatic(true);
         world.setBlockState(pos, block);
+        // The core holds a ship still until it knows all chunks around its blocks, and only asks for them when a player is near
+        ship.getActiveChunksSet().forEach((x, z) -> world.getChunk(x, z));
         ((VsiServerShip) ship).unsafeSetKinematics(CoreManager.core().newBodyKinematics(
             on == null ? new Vector3d() : new Vector3d(on.getVelocity()), on == null ? new Vector3d() : new Vector3d(on.getAngularVelocity()),
             CoreManager.core().newBodyTransform(place, on == null ? new Quaterniond() : new Quaterniond(on.getTransform().getShipToWorldRotation()),
@@ -203,7 +211,7 @@ public final class ShipBuilder {
         // Hold it, because without blocks it weighs nothing
         ship.setStatic(true);
         server.newShips().land(world, blocks, ship, around);
-        move(world, blocks, targets, turn);
+        Runnable moved = move(world, blocks, targets, turn, ship, null);
         // The core removes the empty ship by itself, so tell the players about the new blocks before it can
         Set<ChunkPos> chunks = new LinkedHashSet<>();
         for (BlockPos to : targets) chunks.add(new ChunkPos(to));
@@ -212,7 +220,10 @@ public final class ShipBuilder {
             if (entry != null) entry.update();
         }
         server.getDrivers().remove(ship.getId());
+        // Not later, because the core may remove the empty ship at any time
+        ShipyardEntities.leaveAll(world, ship);
         lift(world, around);
+        moved.run();
         return blocks.size();
     }
 
@@ -239,9 +250,34 @@ public final class ShipBuilder {
         }
     }
 
-    private static void move(WorldServer world, List<BlockPos> blocks, List<BlockPos> targets, Rotation turn) {
+    private static Vector3d corner(List<BlockPos> blocks, boolean max) {
+        Vector3d found = new Vector3d(blocks.get(0).getX(), blocks.get(0).getY(), blocks.get(0).getZ());
+        for (BlockPos pos : blocks) {
+            Vector3d one = new Vector3d(pos.getX(), pos.getY(), pos.getZ());
+            if (max) found.max(one); else found.min(one);
+        }
+        return found;
+    }
+
+    private static Vector3d middle(Vector3d min, Vector3d max) { return new Vector3d(min).add(max).add(1, 1, 1).div(2); }
+
+    /** Returns what to do once the ship is ready. */
+    private static Runnable move(WorldServer world, List<BlockPos> blocks, List<BlockPos> targets, Rotation turn, ServerShip from, ServerShip to) {
         List<IBlockState> states = new ArrayList<>();
         for (BlockPos pos : blocks) states.add(world.getBlockState(pos));
+        Vector3d min = corner(blocks, false);
+        Vector3d max = corner(blocks, true);
+        CopyableBlock.Centers centers = new CopyableBlock.Centers(middle(min, max), middle(corner(targets, false), corner(targets, true)));
+        long fromId = from == null ? -1 : from.getId();
+        Map<String, NBTTagCompound> shared = new HashMap<>();
+        for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.beforeCopy(world, min, max, centers.before(), from, new LinkedHashSet<>(blocks), shared);
+        Map<BlockPos, NBTTagCompound> copied = new HashMap<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            if (!(states.get(i).getBlock() instanceof CopyableBlock block)) continue;
+            NBTTagCompound tag = block.onCopy(world, blocks.get(i), states.get(i), world.getTileEntity(blocks.get(i)), from == null ? List.of() : List.of(from), Map.of(fromId, centers.before()));
+            if (tag != null) copied.put(blocks.get(i), tag);
+        }
+        for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.beforePaste(world, from, to, centers, shared);
 
         boolean capturing = world.captureBlockSnapshots;
         boolean restoring = world.restoringBlockSnapshots;
@@ -253,23 +289,28 @@ public final class ShipBuilder {
         try {
             // Copy everything before removing anything, so that nothing loses what it is attached to halfway
             for (int i = 0; i < blocks.size(); i++) {
-                BlockPos from = blocks.get(i);
-                BlockPos to = targets.get(i);
-                world.getChunk(to).setBlockState(to, states.get(i).withRotation(turn));
-                TileEntity tile = world.getTileEntity(from);
+                BlockPos old = blocks.get(i);
+                BlockPos now = targets.get(i);
+                IBlockState state = states.get(i).withRotation(turn);
+                world.getChunk(now).setBlockState(now, state);
+                TileEntity tile = world.getTileEntity(old);
+                NBTTagCompound data = copied.get(old);
+                if (data == null && tile != null) data = tile.writeToNBT(new NBTTagCompound());
+                if (state.getBlock() instanceof CopyableBlock block) {
+                    block.onPaste(world, now, state, Map.of(fromId, to == null ? -1L : to.getId()), Map.of(fromId, centers), data);
+                }
                 if (tile == null) continue;
-                NBTTagCompound data = tile.writeToNBT(new NBTTagCompound());
-                data.setInteger("x", to.getX());
-                data.setInteger("y", to.getY());
-                data.setInteger("z", to.getZ());
+                data.setInteger("x", now.getX());
+                data.setInteger("y", now.getY());
+                data.setInteger("z", now.getZ());
                 // Without its contents, the old chest has nothing to spill
-                world.removeTileEntity(from);
+                world.removeTileEntity(old);
                 TileEntity copy = TileEntity.create(world, data);
                 if (copy == null) continue;
                 copy.rotate(turn);
-                world.setTileEntity(to, copy);
+                world.setTileEntity(now, copy);
             }
-            for (BlockPos from : blocks) world.getChunk(from).setBlockState(from, Blocks.AIR.getDefaultState());
+            for (BlockPos old : blocks) world.getChunk(old).setBlockState(old, Blocks.AIR.getDefaultState());
         } finally {
             moving = null;
             world.captureBlockSnapshots = capturing;
@@ -277,15 +318,18 @@ public final class ShipBuilder {
         }
         ShipLight.update(world, blocks, targets);
         for (int i = 0; i < blocks.size(); i++) {
-            BlockPos from = blocks.get(i);
-            world.notifyBlockUpdate(from, states.get(i), Blocks.AIR.getDefaultState(), 3);
-            world.notifyNeighborsRespectDebug(from, Blocks.AIR, true);
+            BlockPos old = blocks.get(i);
+            world.notifyBlockUpdate(old, states.get(i), Blocks.AIR.getDefaultState(), 3);
+            world.notifyNeighborsRespectDebug(old, Blocks.AIR, true);
         }
-        for (BlockPos to : targets) {
-            IBlockState state = world.getBlockState(to);
-            world.notifyBlockUpdate(to, Blocks.AIR.getDefaultState(), state, 3);
-            world.notifyNeighborsRespectDebug(to, state.getBlock(), true);
+        for (BlockPos now : targets) {
+            IBlockState state = world.getBlockState(now);
+            world.notifyBlockUpdate(now, Blocks.AIR.getDefaultState(), state, 3);
+            world.notifyNeighborsRespectDebug(now, state.getBlock(), true);
         }
         VS2Port.LOGGER.info("Moved {} blocks in {} ms", blocks.size(), (System.nanoTime() - start) / 1000000);
+        return () -> {
+            for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.afterPaste(world, from, to, centers, shared);
+        };
     }
 }

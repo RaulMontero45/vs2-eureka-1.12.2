@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
+import net.minecraft.util.math.AxisAlignedBB;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipEntities;
@@ -26,6 +29,10 @@ public abstract class EntityPlayerMixin {
         ((ShipRider) cir.getReturnValue()).vs2port$setShip(ShipRider.shipOf((EntityPlayer) (Object) this));
         ((ShipRider) cir.getReturnValue()).vs2port$setTicksSinceTouch(0);
     }
+
+    /** Who rides something picks up what is near either of them. From VS2's huge_bounding_box_fix. */
+    @ModifyExpressionValue(method = "onLivingUpdate", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;getEntityBoundingBox()Lnet/minecraft/util/math/AxisAlignedBB;"))
+    private AxisAlignedBB vs2port$seatInWorld(AxisAlignedBB box) { return ShipBlocksNearby.toWorld(((EntityPlayer) (Object) this).world, box); }
 
     // Beds on ships. From VS2's bed_fix
 

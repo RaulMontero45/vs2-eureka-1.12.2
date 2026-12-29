@@ -34,9 +34,7 @@ public final class ExtrasTest extends ServerSteps {
     public ExtrasTest() {
         super("extras test");
         steps.add(() -> {
-            player.capabilities.isFlying = true;
-            player.sendPlayerAbilities();
-            player.connection.setPlayerLocation(AT.getX() + 5.5, AT.getY() + 8, AT.getZ() - 8.5, 0, 40);
+            hover(AT.getX() + 5.5, AT.getY() + 8, AT.getZ() - 8.5, 0, 40);
             return true;
         });
         steps.add(() -> waited > 40);
@@ -78,6 +76,7 @@ public final class ExtrasTest extends ServerSteps {
     }
 
     private void teleportNow() {
+        stopHovering();
         player.capabilities.isFlying = false;
         player.sendPlayerAbilities();
         command("tp " + player.getName() + " " + (block.getX() + 3) + " " + (block.getY() + 1) + " " + (block.getZ() + 3));

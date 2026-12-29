@@ -47,6 +47,7 @@ abstract class ServerSteps implements AutoTest.Step {
     int waited;
     WorldServer world;
     EntityPlayerMP player;
+    private double[] place;
 
     ServerSteps(String name) { this.name = name; }
 
@@ -60,6 +61,7 @@ abstract class ServerSteps implements AutoTest.Step {
                 world = server.getWorld(0);
                 player = server.getPlayerList().getPlayers().get(0);
                 waited++;
+                stayUp();
                 if (steps.get(step).getAsBoolean()) {
                     step++;
                     waited = 0;
@@ -73,6 +75,25 @@ abstract class ServerSteps implements AutoTest.Step {
             }
         });
         return null;
+    }
+
+    /**
+     * Puts the player there, flying. On a slow computer, the player's own game may still stand on the ground at that moment, and
+     * then it turns flying off again. Ships far above the player don't move, because vs-core only loads those near one.
+     */
+    void hover(double x, double y, double z, float yaw, float pitch) {
+        place = new double[] {x, y, z, yaw, pitch};
+        player.capabilities.isFlying = true;
+        player.sendPlayerAbilities();
+        player.connection.setPlayerLocation(x, y, z, yaw, pitch);
+    }
+
+    void stopHovering() { place = null; }
+
+    private void stayUp() {
+        if (place == null || player.capabilities.isFlying || player.isRiding()) return;
+        VS2Port.LOGGER.info("[{}] the player fell, so puts them back up", name);
+        hover(place[0], place[1], place[2], (float) place[3], (float) place[4]);
     }
 
     private void finish() {

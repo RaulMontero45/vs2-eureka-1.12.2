@@ -4,6 +4,7 @@ import io.github.raulmontero45.vs2port.client.ShipControls;
 import io.github.raulmontero45.vs2port.client.ShipBlockListener;
 import io.github.raulmontero45.vs2port.client.ShipClient;
 import io.github.raulmontero45.vs2port.client.ShipInfo;
+import io.github.raulmontero45.vs2port.client.ShipOutlines;
 import io.github.raulmontero45.vs2port.client.ShipRenderer;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ public final class ClientEvents implements GameHooks.Client {
         ShipControls.register();
         MinecraftForge.EVENT_BUS.register(new ClientEvents());
         MinecraftForge.EVENT_BUS.register(new ShipInfo());
+        MinecraftForge.EVENT_BUS.register(new ShipOutlines());
         if (Boolean.getBoolean("vs2port.autotest")) AutoTest.register();
     }
 

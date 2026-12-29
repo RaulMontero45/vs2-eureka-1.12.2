@@ -87,7 +87,8 @@ public final class NewShips {
             if (tick < one.until) return false;
             // Until now the players stood on the ship, perhaps with their feet inside the new blocks
             ShipBuilder.lift(one.world, one.around);
-            if (CoreManager.ships().getShips().getAllShips().getById(one.ship.getId()) != null) CoreManager.ships().delete(one.ship);
+            if (CoreManager.ships().getShips().getAllShips().getById(one.ship.getId()) == null) return true;
+            CoreManager.ships().delete(one.ship);
             return true;
         });
     }

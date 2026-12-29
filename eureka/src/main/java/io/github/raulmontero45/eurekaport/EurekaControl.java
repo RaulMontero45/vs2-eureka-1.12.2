@@ -77,6 +77,8 @@ final class EurekaControl {
     boolean canDisassemble(Vector3dc position) { return disassembling && disassemblingTime > 0 && (Math.abs(angleUntilAligned) < DISASSEMBLE_THRESHOLD
         && positionUntilAligned.distanceSquared(position) < 4 || disassemblingTime > EurekaConfig.disassemblingTimeUntilForced); }
 
+    double enginePower() { return extraForceLinear; }
+
     void addPower(double linear, double angular) {
         powerLinear += linear;
         powerAngular += angular;

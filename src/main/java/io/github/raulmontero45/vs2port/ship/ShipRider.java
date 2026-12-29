@@ -40,6 +40,10 @@ public interface ShipRider {
             Ship ship = ((ShipSeat) entity.getRidingEntity()).getShip();
             return ship == null ? null : ship.getId();
         }
+        if (entity.getRidingEntity() != null && ShipyardEntities.isThere(entity.getRidingEntity())) {
+            Ship ship = Ships.owning(entity.world, entity.getRidingEntity().getPosition());
+            return ship == null ? null : ship.getId();
+        }
         ShipSpot reported = ((ShipRider) entity).vs2port$getReported();
         return reported != null ? (Long) reported.ship : ((ShipRider) entity).vs2port$getShip();
     }

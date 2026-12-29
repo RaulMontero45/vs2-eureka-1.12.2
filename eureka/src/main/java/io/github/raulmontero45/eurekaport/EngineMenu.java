@@ -1,5 +1,8 @@
 package io.github.raulmontero45.eurekaport;
 
+import java.util.Map;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
@@ -13,8 +16,11 @@ import net.minecraft.item.ItemStack;
 public final class EngineMenu extends Container {
 
     private final EngineTile engine;
-    /** Heat level, then what is left of the fuel and how much it was, both in two halves because the game sends 16 bits. */
-    private final int[] shown = new int[5];
+    /**
+     * Heat level, then what is left of the fuel and how much it was, both in two halves because the game sends 16 bits. Then the
+     * liquid, amount and capacity of two tanks.
+     */
+    private final int[] shown = new int[15];
 
     EngineMenu(InventoryPlayer inventory, EngineTile engine) {
         this.engine = engine;
@@ -24,17 +30,39 @@ public final class EngineMenu extends Container {
     }
 
     public int getHeatLevel() { return shown[0]; }
-    public int getFuelLeft() { return shown[2] << 16 | shown[1] & 0xFFFF; }
-    public int getFuelTotal() { return shown[4] << 16 | shown[3] & 0xFFFF; }
+    public int getFuelLeft() { return wide(1); }
+    public int getFuelTotal() { return wide(3); }
+    /** Tank 0 is on the left and 1 on the right. Null if it is empty. */
+    public Fluid getTankFluid(int tank) {
+        for (Map.Entry<Fluid, Integer> entry : FluidRegistry.getRegisteredFluidIDs().entrySet()) if (entry.getValue() == shown[5 + tank * 5]) return entry.getKey();
+        return null;
+    }
+    public int getTankAmount(int tank) { return wide(6 + tank * 5); }
+    public int getTankCapacity(int tank) { return wide(8 + tank * 5); }
+    private int wide(int id) { return shown[id + 1] << 16 | shown[id] & 0xFFFF; }
 
     @Override
     public void detectAndSendChanges() {
         super.detectAndSendChanges();
-        int[] now = {engine.getHeatLevel(), engine.getFuelLeft() & 0xFFFF, engine.getFuelLeft() >> 16, engine.getFuelTotal() & 0xFFFF, engine.getFuelTotal() >> 16};
+        int[] now = new int[shown.length];
+        now[0] = engine.getHeatLevel();
+        split(now, 1, engine.getFuelLeft());
+        split(now, 3, engine.getFuelTotal());
+        for (int i = 0; i < Math.min(2, engine.getTanks().size()); i++) {
+            EngineTank tank = engine.getTanks().get(i);
+            now[5 + i * 5] = tank.isEmpty() ? 0 : FluidRegistry.getRegisteredFluidIDs().getOrDefault(tank.getFluid(), 0);
+            split(now, 6 + i * 5, tank.getAmount());
+            split(now, 8 + i * 5, tank.getCapacity());
+        }
         for (int i = 0; i < now.length; i++) {
             if (now[i] != shown[i]) for (IContainerListener listener : listeners) listener.sendWindowProperty(this, i, now[i]);
             shown[i] = now[i];
         }
+    }
+
+    private static void split(int[] into, int id, int value) {
+        into[id] = value & 0xFFFF;
+        into[id + 1] = value >> 16;
     }
 
     @Override public void updateProgressBar(int id, int value) { shown[id] = value; }

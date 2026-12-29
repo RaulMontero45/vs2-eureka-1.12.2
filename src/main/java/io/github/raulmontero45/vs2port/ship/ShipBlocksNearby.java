@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import org.joml.Vector3d;
+import org.joml.Intersectiond;
 import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.WorldServer;
@@ -37,6 +39,20 @@ public final class ShipBlocksNearby {
         return found == null ? Collections.emptyList() : found;
     }
 
+    /** A block's place as the world and all other ships around it see it, for fire that spreads. VS2's transformToNearbyShipsAndWorld. */
+    public static List<BlockPos> across(World world, BlockPos pos, double radius) {
+        Ship own = Ships.owning(world, pos);
+        Vec3d at = own == null ? new Vec3d(pos) : Ships.transform(own.getShipToWorld(), new Vec3d(pos));
+        List<BlockPos> found = new ArrayList<>();
+        // Not where the ground is not loaded, because looking at it would load it
+        if (own != null && world.isAreaLoaded(new BlockPos(at), 2)) found.add(new BlockPos(at));
+        for (Vec3d other : toNearbyShips(world, at.x, at.y, at.z, radius)) {
+            BlockPos there = new BlockPos(other);
+            if (own == null || Ships.owning(world, there) != own) found.add(there);
+        }
+        return found;
+    }
+
     /** The ship block at this place in the world, or the one below it, in the case of fences. Null if there is none. */
     public static BlockPos standingOn(World world, double x, double y, double z) {
         for (Vec3d at : toNearbyShips(world, x, y, z, 0.5)) {
@@ -65,7 +81,23 @@ public final class ShipBlocksNearby {
         return ship == null ? box : transform(box, ship.getShipToWorld());
     }
 
-    private static AxisAlignedBB transform(AxisAlignedBB box, Matrix4dc matrix) {
+    /** Such as one from the world to where ship blocks are kept. Searching it would take forever. From VS2's BugFixUtil. */
+    public static boolean isTooBig(AxisAlignedBB box) { return (box.maxX - box.minX) * (box.maxY - box.minY) * (box.maxZ - box.minZ) > 100_000_000; }
+
+    /** Whether a box among the ship's blocks and one in the world touch, at the angle of the ship. From VS2's MixinBlockItem. */
+    public static boolean overlaps(AxisAlignedBB onShip, Ship ship, AxisAlignedBB inWorld) {
+        Matrix4dc turn = ship.getShipToWorld();
+        // Leaves out the scale on purpose
+        Vector3d x = new Vector3d(turn.m00(), turn.m01(), turn.m02()).normalize();
+        Vector3d y = new Vector3d(turn.m10(), turn.m11(), turn.m12()).normalize();
+        Vector3d z = new Vector3d(turn.m20(), turn.m21(), turn.m22()).normalize();
+        AABBd a = Ships.toJoml(onShip);
+        AABBd b = Ships.toJoml(inWorld);
+        return Intersectiond.testObOb(turn.transformPosition(a.center(new Vector3d())), x, y, z, a.getSize(new Vector3d()).mul(0.5),
+            b.center(new Vector3d()), new Vector3d(1, 0, 0), new Vector3d(0, 1, 0), new Vector3d(0, 0, 1), b.getSize(new Vector3d()).mul(0.5));
+    }
+
+    static AxisAlignedBB transform(AxisAlignedBB box, Matrix4dc matrix) {
         AABBd moved = Ships.toJoml(box).transform(matrix);
         return new AxisAlignedBB(moved.minX, moved.minY, moved.minZ, moved.maxX, moved.maxY, moved.maxZ);
     }

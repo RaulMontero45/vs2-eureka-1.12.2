@@ -31,9 +31,13 @@ public final class ShipPhysics {
 
     private record Push(long ship, Consumer<PhysShip> what) { }
 
+    /** In physics ticks, 10 seconds. */
+    private static final int MAX_WAIT_FOR_SHIPS = 600;
+
     private static final class NewJoint {
         VSJoint joint;
         int delay;
+        int waited;
         IntConsumer then;
     }
 
@@ -64,6 +68,11 @@ public final class ShipPhysics {
                 added.add(one);
                 continue;
             }
+            // On a slow computer, a new ship may take longer than the delay, and the core forgets joints of ships it doesn't have
+            if (!(isThere(level, one.joint.getShipId0()) && isThere(level, one.joint.getShipId1())) && one.waited++ < MAX_WAIT_FOR_SHIPS) {
+                added.add(one);
+                continue;
+            }
             int id = level.addJoint(one.joint);
             if (one.then != null) then.add(() -> one.then.accept(id));
         }
@@ -73,6 +82,9 @@ public final class ShipPhysics {
         // Only now, so that they find their joint
         then.forEach(Runnable::run);
     }
+
+    /** No ship means the ground. */
+    private static boolean isThere(VsiPhysLevel level, Long ship) { return ship == null || level.getShipById(ship) != null; }
 
     /** For example {@code push(ship.getId(), s -> s.applyModelForce(force, place))}. */
     public void push(long ship, Consumer<PhysShip> what) { pushes.add(new Push(ship, what)); }

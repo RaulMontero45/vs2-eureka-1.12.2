@@ -18,7 +18,7 @@ public abstract class EntityRendererMixin {
     @Inject(method = "getMouseOver", at = @At("RETURN"))
     private void vs2port$aimAtShipBlock(float partialTicks, CallbackInfo ci) {
         Minecraft mc = Minecraft.getMinecraft();
-        ShipAim.findHanging(mc, partialTicks);
+        ShipAim.findOnShips(mc, partialTicks);
         RayTraceResult aim = mc.objectMouseOver;
         if (mc.world == null || aim == null || aim.typeOfHit != RayTraceResult.Type.BLOCK) return;
         Ship ship = Ships.owning(mc.world, aim.getBlockPos());

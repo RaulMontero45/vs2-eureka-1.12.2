@@ -1,6 +1,7 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import io.github.raulmontero45.vs2port.VS2Config;
+import io.github.raulmontero45.vs2port.api.BlockStateRegistry;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -9,6 +10,9 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
@@ -20,6 +24,9 @@ import org.joml.Vector3d;
 import org.joml.primitives.AABBi;
 import org.joml.primitives.AABBic;
 import org.valkyrienskies.core.api.physics.blockstates.BoxesBlockShape;
+import org.valkyrienskies.core.api.physics.blockstates.LiquidState;
+import org.valkyrienskies.core.api.physics.blockstates.SolidBlockShape;
+import org.valkyrienskies.core.api.physics.blockstates.SolidState;
 import org.valkyrienskies.core.internal.VsiCore;
 import org.valkyrienskies.core.internal.physics.blockstates.VsiBlockState;
 import org.valkyrienskies.core.internal.world.chunks.VsiBlockType;
@@ -48,6 +55,8 @@ public final class BlockPhysics {
     private static final Map<Block, BlockWeights.Weight> BY_BLOCK = new IdentityHashMap<>();
     /** For blocks that get heavier and lighter. */
     private static final Map<Block, ToDoubleFunction<IBlockState>> BY_STATE = new HashMap<>();
+
+    private static final List<Consumer<BlockStateRegistry>> LISTENERS = new CopyOnWriteArrayList<>();
 
     private final VsiCore core;
     private final Map<IBlockState, Info> infos = new IdentityHashMap<>();
@@ -86,10 +95,28 @@ public final class BlockPhysics {
             }
         }
         Collection<VsiBlockState> unique = new LinkedHashSet<>(distinct.values());
+        // Addons come last and replace what was found, like in VS2
+        BlockStateRegistry registry = new Registry(core, (state, own) -> {
+            unique.add(own);
+            states.put(state, own);
+            masses.putIfAbsent(state, 0.0);
+        });
+        for (Consumer<BlockStateRegistry> listener : LISTENERS) listener.accept(registry);
         core.registerBlockStates(unique);
         states.forEach((state, vsState) ->
             infos.put(state, new Info(core.getBlockTypes().getType(vsState), masses.get(state))));
         air = new Info(core.getBlockTypes().getAir(), 0);
+    }
+
+    public static void onRegister(Consumer<BlockStateRegistry> listener) { LISTENERS.add(listener); }
+
+    private record Registry(VsiCore core, BiConsumer<IBlockState, VsiBlockState> to) implements BlockStateRegistry {
+        @Override public LiquidState.Builder newLiquidStateBuilder() { return core.newLiquidStateBuilder(); }
+        @Override public SolidState.Builder newSolidStateBuilder() { return core.newSolidStateBuilder(); }
+        @Override public SolidBlockShape shapeOf(List<AABBic> boxes) { return core.getSolidShapeUtils().generateShapeFromBoxes(new ArrayList<>(boxes)); }
+        @Override public void register(IBlockState state, SolidState solid) { to.accept(state, new VsiBlockState(solid, null)); }
+        @Override public void register(IBlockState state, LiquidState liquid) { to.accept(state, new VsiBlockState(null, liquid)); }
+        @Override public void register(IBlockState state, LiquidState liquid, SolidState solid) { to.accept(state, new VsiBlockState(solid, liquid)); }
     }
 
     public static void setWeight(Block block, double mass, double friction, double elasticity) {
