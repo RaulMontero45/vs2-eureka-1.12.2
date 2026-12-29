@@ -322,8 +322,8 @@ public final class ToolsTest implements AutoTest.Step {
         // Eureka's own drag takes part of it: snappiness * (wanted - speed) = speed. With the sum, the first or the last request
         // instead of their average, it would be off by at least a quarter
         double wanted = EurekaConfig.elevationSnappiness / (EurekaConfig.elevationSnappiness + 1.0);
-        if (waited < 100 || Math.abs(speed.y() - wanted) >= 0.1 && waited < 400) return false;
-        say(speed.z() > 1, "steered by blocks: " + speed);
+        if (waited < 100 || (Math.abs(speed.y() - wanted) >= 0.1 || speed.z() <= 1) && waited < 400) return false;
+        say(speed.z() > 1, "steered by blocks: " + speed + " after " + waited + " ticks");
         say(Math.abs(speed.y() - wanted) < 0.1, "rises with the average of both requests: " + speed.y() + ", expected " + wanted);
         command("vs delete @v[id=" + ship.getId() + "] true");
         return true;

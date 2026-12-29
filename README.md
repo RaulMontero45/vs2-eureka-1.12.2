@@ -185,8 +185,8 @@ make your own addon.
 ## Credits and license
 
 Valkyrien Skies 2 and vs-core are by the Valkyrien Skies team. The mod jar also contains a few open source libraries,
-listed in [THIRD_PARTY.md](THIRD_PARTY.md). Block weights come from
-Valkyrien Skies 2. The Eureka port is
+listed in [THIRD_PARTY.md](THIRD_PARTY.md). The block weights, the
+tools' textures and the texts of `/vs` come from Valkyrien Skies 2, and much of the code is translated from it. The Eureka port is
 translated from [Eureka](https://github.com/ValkyrienSkies/Eureka) (Apache-2.0), see
 [eureka/THIRD_PARTY.md](eureka/THIRD_PARTY.md). The code in this repository is licensed under
 [LGPL-3.0](LICENSE), like Valkyrien Skies 2. The project started from

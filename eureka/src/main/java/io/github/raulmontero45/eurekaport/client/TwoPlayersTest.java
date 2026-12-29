@@ -53,9 +53,13 @@ public final class TwoPlayersTest implements AutoTest.Step {
     @SubscribeEvent
     public void onChat(ClientChatReceivedEvent event) {
         String text = event.getMessage().getUnformattedText();
-        if (GUEST ? text.startsWith("!") : text.startsWith("!made")) heard.add(text);
+        if (!GUEST && text.startsWith("!returned ")) returned = Double.parseDouble(text.substring(10));
+        else if (GUEST ? text.startsWith("!") : text.startsWith("!made")) heard.add(text);
         else if (!GUEST && text.startsWith("<Guest> ?")) heard.add(text.substring(8));
     }
+
+    /** How far from its place the guest came back, as the server saw it. */
+    private Double returned;
 
     @Override
     public Boolean tick() {
@@ -296,12 +300,11 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 if (players < 2 || other() == null) return ticks > 1200 ? end("the guest did not come back") : null;
                 return next();
             case 15: {
-                // At once, because the host sits where the guest was, and players push each other away
-                if (ticks == 1) {
-                    double off = onShip(other()).distanceTo(ownPlace);
-                    note(String.format("%sthe guest came back %.2f blocks from its place on the ship", off > 0.3 ? "WRONG " : "", off));
-                }
+                // The host may sit where the guest was, and players push each other away, so what the host sees may differ
+                if (ticks == 1) note(String.format("the host first sees the guest %.2f blocks from its place", onShip(other()).distanceTo(ownPlace)));
                 if (ticks < 60) return null;
+                note(returned == null ? "WRONG the server did not say where the guest came back"
+                    : String.format("%sthe guest came back %.2f blocks from its place on the ship", returned > 0.3 ? "WRONG " : "", returned));
                 if (Math.abs(onShip(other()).y) > 0.2) failures += "\nafter coming back, the guest is not on deck but at " + onShip(other());
                 order("!helm " + helm.getX() + " " + helm.getY() + " " + helm.getZ());
                 return next();

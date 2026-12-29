@@ -259,8 +259,8 @@ public final class ShipDriveTest implements AutoTest.Step {
     private String unmake(WorldServer world, long id) {
         Ship ship = ShipApi.ship(world, id);
         try {
-            ShipApi.makeShip(world, List.of(helm));
-            return "made a ship out of a part of a ship";
+            ShipApi.makeShip(world, List.of(helm, BlockPos.ORIGIN));
+            return "made a ship out of a part of a ship and the ground";
         } catch (IllegalArgumentException expected) {
             if (world.isAirBlock(helm)) return "the helm is gone";
         }

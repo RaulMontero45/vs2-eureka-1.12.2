@@ -4,6 +4,7 @@ import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -17,6 +18,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /** What TwoPlayersTest needs from its server, asked for over chat. Also works on a dedicated server, with -Dvs2port.autotest.server=true. */
@@ -25,6 +27,26 @@ public final class TwoPlayersServer {
     private BlockPos helm;
 
     public static void register() { MinecraftForge.EVENT_BUS.register(new TwoPlayersServer()); }
+
+    /** Where the guest stood on the ship when leaving. */
+    private Vec3d left;
+
+    @SubscribeEvent
+    public void onLeave(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (helm != null) left = onShip(event.player);
+    }
+
+    /** Measured here, because later the host at the helm may have pushed the guest aside. */
+    @SubscribeEvent
+    public void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (left == null) return;
+        String text = String.format(java.util.Locale.ROOT, "!returned %.3f", onShip(event.player).distanceTo(left));
+        VS2Port.LOGGER.info("[two players test] {}, left at {}, now at {}", text, left, onShip(event.player));
+        MinecraftServer server = event.player.getServer();
+        server.addScheduledTask(() -> say(server, text));
+    }
+
+    private Vec3d onShip(EntityPlayer player) { return ShipApi.toShip(ShipApi.shipAt(player.world, helm), player.getPositionVector()).subtract(new Vec3d(helm)); }
 
     @SubscribeEvent
     public void onChat(ServerChatEvent event) {
