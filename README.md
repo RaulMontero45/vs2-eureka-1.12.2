@@ -161,8 +161,8 @@ Different on purpose:
   works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials.
-- Of the other physics engines, Jolt passed the tests. With PhysX, ships that have just been made sometimes ignore what pushes them.
-  Better stay with the default.
+- With the other physics engines, PhysX and Jolt, ships that have just been made sometimes ignore what pushes them. We don't know why.
+  Flying and sailing passed the tests with Jolt, but better stay with the default.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.
