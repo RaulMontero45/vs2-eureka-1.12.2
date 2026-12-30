@@ -28,6 +28,8 @@ public final class ExtrasTest extends ServerSteps {
 
     private static final BlockPos AT = new BlockPos(-800, 180, 300);
     private final AtomicReference<String> seen = new AtomicReference<>();
+    private static final int LISTENS = 20;
+    private final List<Float> heard = new ArrayList<>();
     private ServerShip ship;
     private BlockPos block;
 
@@ -52,7 +54,8 @@ public final class ExtrasTest extends ServerSteps {
             return true;
         });
         steps.add(() -> { if (waited == 5) Minecraft.getMinecraft().addScheduledTask(this::play); return waited > 25; });
-        steps.add(() -> { Minecraft.getMinecraft().addScheduledTask(this::listen); return true; });
+        // A single tick can be off, because ships catch up on the player's screen after a slow moment
+        steps.add(() -> { if (waited <= LISTENS) Minecraft.getMinecraft().addScheduledTask(this::listen); return waited > LISTENS; });
         steps.add(() -> seen.get() != null);
         steps.add(() -> { say(seen.get().startsWith("moving") || seen.get().startsWith("no sound"), "doppler: " + seen.get()); command("vs delete @v[id=" + ship.getId() + "]"); return true; });
         steps.add(() -> { pool(); return true; });
@@ -108,17 +111,21 @@ public final class ExtrasTest extends ServerSteps {
     /** Asks the sound library itself. */
     private void listen() {
         StringBuilder found = new StringBuilder();
-        boolean moving = false;
+        float fastest = 0;
         for (int source = 0; source < 256; source++) {
             if (!AL10.alIsSource(source) || AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) continue;
             float[] speed = new float[3];
             AL10.alGetSourcefv(source, AL10.AL_VELOCITY, speed);
             found.append(Arrays.toString(speed));
-            // 10 blocks a second, at the usual strength of a twentieth
-            moving |= speed[2] > 0.3 && speed[2] < 0.7;
+            fastest = Math.max(fastest, speed[2]);
         }
         float factor = AL10.alGetFloat(AL10.AL_DOPPLER_FACTOR);
-        seen.set((found.length() == 0 ? "no sound is playing here " : moving && factor == 1 ? "moving " : "WRONG ") + found + ", factor " + factor);
+        heard.add(fastest);
+        if (heard.size() < LISTENS) return;
+        double average = heard.stream().mapToDouble(one -> one).average().getAsDouble();
+        // 10 blocks a second, at the usual strength of a twentieth
+        boolean moving = average > 0.4 && average < 0.6;
+        seen.set((found.length() == 0 ? "no sound is playing here " : moving && factor == 1 ? "moving " : "WRONG ") + average + " from " + heard + ", factor " + factor);
         Minecraft.getMinecraft().getSoundHandler().stopSounds();
     }
 
