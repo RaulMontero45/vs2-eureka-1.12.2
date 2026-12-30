@@ -45,12 +45,15 @@ public abstract class WorldMixin {
         return ShipRayTracer.nearest((World) (Object) this, from, to, liquids, skipSoft, returnMiss, hit);
     }
 
-    /** The game wants everything around an entity loaded before it moves, but there is nothing around a ship's blocks. */
-    @WrapOperation(method = "updateEntityWithOptionalForce", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;isAreaLoaded(IIIIIIZ)Z"))
-    private boolean vs2port$moveOnShips(World world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean empty, Operation<Boolean> original) {
+    /**
+     * The game wants everything around a place loaded before entities move there, light spreads, plants grow or sand falls. But there
+     * is nothing around a ship's blocks, and a player's game never even gets the chunks at the corners. Newer versions ask for less.
+     */
+    @WrapMethod(method = "isAreaLoaded(IIIIIIZ)Z")
+    private boolean vs2port$aroundShipBlock(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean allowEmpty, Operation<Boolean> original) {
         BlockPos middle = new BlockPos((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
-        if (CoreManager.isShipyard(middle.getX() >> 4, middle.getZ() >> 4)) return world.isBlockLoaded(middle);
-        return original.call(world, minX, minY, minZ, maxX, maxY, maxZ, empty);
+        if (!CoreManager.isShipyard(middle.getX() >> 4, middle.getZ() >> 4)) return original.call(minX, minY, minZ, maxX, maxY, maxZ, allowEmpty);
+        return maxY >= 0 && minY < 256 && ((World) (Object) this).isBlockLoaded(middle, allowEmpty);
     }
 
     /** Whether someone stands where a ship block shall go. From VS2's block_placement, for all entities instead of only the player. */
@@ -125,15 +128,6 @@ public abstract class WorldMixin {
     @WrapMethod(method = "isFlammableWithin")
     private boolean vs2port$burnOnShips(AxisAlignedBB box, Operation<Boolean> original) {
         return original.call(box) || ShipBlocksNearby.anyShip((World) (Object) this, box, original::call);
-    }
-
-    /**
-     * The game only spreads light where all chunks around are loaded. The core doesn't load the corners around a ship, and a
-     * player's game never gets them, so lamps placed on ships would stay dark. Newer versions don't ask for that.
-     */
-    @WrapOperation(method = "checkLightFor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;isAreaLoaded(Lnet/minecraft/util/math/BlockPos;IZ)Z"))
-    private boolean vs2port$lightOnShips(World world, BlockPos pos, int radius, boolean allowEmpty, Operation<Boolean> original) {
-        return CoreManager.isShipyard(pos.getX() >> 4, pos.getZ() >> 4) ? world.isBlockLoaded(pos, false) : original.call(world, pos, radius, allowEmpty);
     }
 
     @WrapMethod(method = "checkLightFor")

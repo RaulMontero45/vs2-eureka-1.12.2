@@ -45,6 +45,8 @@ public final class WorldTerrain {
     final Set<BlockPos> wings = new HashSet<>();
     /** Ship chunks that the core wants loaded. */
     private final Set<Long> wanted = new HashSet<>();
+    /** Those diagonal to a ship's chunks. In VS2, the game keeps everything around forced chunks loaded, so that blocks can look there. */
+    private final Set<Long> corners = new HashSet<>();
 
     WorldTerrain(VsiCore core, BlockPhysics blocks, WorldServer world) {
         this.core = core;
@@ -66,10 +68,35 @@ public final class WorldTerrain {
         if (known.remove(key)) gone.add(key);
     }
 
-    void want(int x, int z) { wanted.add(ChunkPos.asLong(x, z)); }
+    void want(int x, int z) {
+        if (wanted.add(ChunkPos.asLong(x, z))) updateCorners(x, z);
+    }
 
     void unwant(int x, int z) {
         if (!wanted.remove(ChunkPos.asLong(x, z))) return;
+        updateCorners(x, z);
+        if (!corners.contains(ChunkPos.asLong(x, z))) unload(x, z);
+    }
+
+    private void updateCorners(int x, int z) {
+        updateCorner(x, z);
+        updateCorner(x - 1, z);
+        updateCorner(x + 1, z);
+        updateCorner(x, z - 1);
+        updateCorner(x, z + 1);
+    }
+
+    /** The core wants the four chunks beside each one with blocks, so a corner is where two of those meet. */
+    private void updateCorner(int x, int z) {
+        long key = ChunkPos.asLong(x, z);
+        int beside = (isWanted(x - 1, z) ? 1 : 0) + (isWanted(x + 1, z) ? 1 : 0) + (isWanted(x, z - 1) ? 1 : 0) + (isWanted(x, z + 1) ? 1 : 0);
+        if (!wanted.contains(key) && beside >= 2) corners.add(key);
+        else if (corners.remove(key) && !wanted.contains(key)) unload(x, z);
+    }
+
+    private boolean isWanted(int x, int z) { return wanted.contains(ChunkPos.asLong(x, z)); }
+
+    private void unload(int x, int z) {
         Chunk chunk = world.getChunkProvider().loadedChunks.get(ChunkPos.asLong(x, z));
         if (chunk != null) world.getChunkProvider().queueUnload(chunk);
     }
@@ -99,7 +126,9 @@ public final class WorldTerrain {
     List<VsiTerrainUpdate> collectUpdates() {
         List<VsiTerrainUpdate> updates = new ArrayList<>();
         // The game doesn't know that ship chunks are in use, so it may have unloaded some
-        for (long key : wanted) if (!known.contains(key)) world.getChunkProvider().provideChunk(x(key), z(key));
+        for (Set<Long> some : List.of(wanted, corners)) for (long key : some) {
+            if (!known.contains(key)) world.getChunkProvider().provideChunk(x(key), z(key));
+        }
 
         for (long key : gone) {
             for (int y = 0; y < SECTIONS; y++) updates.add(core.newDeleteTerrainUpdate(x(key), y, z(key)));

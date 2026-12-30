@@ -13,6 +13,7 @@ import net.minecraft.block.BlockVine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.effect.EntityLightningBolt;
+import net.minecraft.entity.item.EntityFallingBlock;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Biomes;
@@ -284,6 +285,33 @@ public final class ClimateTest implements AutoTest.Step {
         int seen = Minecraft.getMinecraft().world.getLightFor(EnumSkyBlock.BLOCK, deck.add(0, 1, 1));
         say(seen >= 10, "the player sees the lamp's light: " + seen);
         say(inside > 3 && outside == 0, "water flows to " + inside + " blocks on the ship and " + outside + " next to it, in " + box);
+        grow(world);
+        fall(world);
+    }
+
+    /** At the corner of a chunk, wheat looks into the one diagonal to it. */
+    private void grow(WorldServer world) {
+        int loaded = 0;
+        for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2) if (world.getChunkProvider().chunkExists((deck.getX() >> 4) + x, (deck.getZ() >> 4) + z)) loaded++;
+        say(loaded == 4, "the chunks at the ship's corners are back: " + loaded);
+        BlockPos farm = new BlockPos(deck.getX() >> 4 << 4, deck.getY(), deck.getZ() >> 4 << 4);
+        world.setBlockState(farm, Blocks.FARMLAND.getDefaultState());
+        world.setBlockState(farm.up(), Blocks.WHEAT.getDefaultState());
+        for (int i = 0; i < 1000; i++) Blocks.WHEAT.updateTick(world, farm.up(), world.getBlockState(farm.up()), random);
+        say(world.getBlockState(farm.up()).equals(Blocks.WHEAT.getStateFromMeta(7)), "wheat grows at the corner of a chunk: " + world.getBlockState(farm.up()) + ", light " + world.getLightFromNeighbors(farm.up(2)));
+        world.setBlockToAir(farm.up());
+        world.setBlockToAir(farm);
+    }
+
+    /** Sand without a block below falls off the ship into the world. */
+    private void fall(WorldServer world) {
+        BlockPos sand = deck.add(-6, 2, 0);
+        world.setBlockState(sand, Blocks.SAND.getDefaultState());
+        Blocks.SAND.updateTick(world, sand, world.getBlockState(sand), random);
+        Vec3d at = ShipApi.toWorld(world, new Vec3d(sand).add(0.5, 0.5, 0.5));
+        List<EntityFallingBlock> falling = world.getEntitiesWithinAABB(EntityFallingBlock.class, new AxisAlignedBB(at.x, at.y, at.z, at.x, at.y, at.z).grow(1));
+        say(falling.size() == 1 && world.isAirBlock(sand), "sand falls off the ship: " + falling + ", in its place " + world.getBlockState(sand));
+        falling.forEach(EntityFallingBlock::setDead);
     }
 
     private void fire(WorldServer world) {

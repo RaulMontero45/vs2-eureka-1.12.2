@@ -46,6 +46,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.primitives.AABBi;
 import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.core.api.world.PhysLevel;
 
 /** What other mods can do: their own engines, and their own shapes in the physics. */
@@ -167,10 +168,12 @@ public final class AddonTest extends ServerSteps {
         double off = off(player, seatInWorld());
         say(off < 1, "who sits there is where the ship appears, off by " + off);
         Entity seen = Minecraft.getMinecraft().player;
-        say(seen.getRidingEntity() instanceof TestSeatEntity && off(seen, seatInWorld()) < 1.5, "and so on the player's screen, off by " + off(seen, seatInWorld()) + " on " + seen.getRidingEntity());
+        // Where that game has the ship by now, because on a busy computer it is behind
+        Ship drawn = ShipApi.shipAt(seen.world, seat.getPosition());
+        double offThere = drawn == null ? Double.NaN : off(seen, drawn.getShipToWorld().transformPosition(new Vector3d(seat.posX, seat.posY, seat.posZ)));
+        say(seen.getRidingEntity() instanceof TestSeatEntity && offThere < 1.5, "and so on the player's screen, off by " + offThere + " on " + seen.getRidingEntity());
         // Falling ever faster, it would be somewhere else by the time the player's game answers
         shown.setStatic(true);
-        player.dismountRidingEntity();
     }
 
     private void stoodUp() {
@@ -303,6 +306,8 @@ public final class AddonTest extends ServerSteps {
         steps.add(() -> { stopHovering(); sit(); return true; });
         steps.add(() -> waited > 25);
         steps.add(() -> { sitting(); return true; });
+        steps.add(() -> waited > 20);
+        steps.add(() -> { player.dismountRidingEntity(); return true; });
         steps.add(() -> waited > 5);
         steps.add(() -> { stoodUp(); return true; });
         // Far from everyone, vs-core doesn't ask for the ship's chunks
@@ -325,9 +330,24 @@ public final class AddonTest extends ServerSteps {
         steps.add(() -> waited > 20);
         steps.add(() -> waited > 20);
         steps.add(() -> { int now = counter.ticks.get(); say(now - counted < 15, "and none once it is gone: " + (now - counted)); return true; });
-        steps.add(() -> flying > 380);
+        steps.add(() -> flying > 500);
         steps.add(() -> {
             say(groundLoaded == 0, "ships that fly away alone don't load the ground there: " + groundLoaded);
+            return true;
+        });
+        steps.add(() -> {
+            Vector3dc at = ships.get("api x2").getTransform().getPositionInWorld();
+            double distance = Math.sqrt(player.getDistanceSq(at.x(), at.y(), at.z()));
+            say(held.contains("api x2"), "the fastest ship has stopped, " + distance + " blocks from the player. Its speed is given as " + ships.get("api x2").getVelocity().z());
+            returned = at.z();
+            returnedAt = flying;
+            hover(at.x(), at.y() + 8, at.z() - 12, 0, 30);
+            return true;
+        });
+        steps.add(() -> waited > 100);
+        steps.add(() -> {
+            double now = Math.abs(ships.get("api x2").getTransform().getPositionInWorld().z() - returned) * 20 / (flying - returnedAt);
+            say(now > speed("api x2") / 2, "it flies on when the player comes back to it, at " + now + " instead of " + speed("api x2"));
             return true;
         });
         steps.add(() -> { end(); return true; });
@@ -391,8 +411,14 @@ public final class AddonTest extends ServerSteps {
             double speed = Math.abs(ship.getVelocity().z());
             // Later the fast ones get farther from the player than shipUnloadDistance, and then the core stops them
             if (flying == 200) speeds.put(name, speed);
-            if (flying <= 200 || speed > speeds.get(name) / 2 || !held.add(name)) continue;
-            org.joml.Vector3dc at = ship.getTransform().getPositionInWorld();
+            Vector3dc at = ship.getTransform().getPositionInWorld();
+            // Not by its speed, because the default engine keeps that while the ship is unloaded
+            Double before = places.put(name, at.z());
+            if (flying <= 200 || before == null || Math.abs(at.z() - before) > 0.001) {
+                still.remove(name);
+                continue;
+            }
+            if (still.merge(name, 1, Integer::sum) < 20 || !held.add(name)) continue;
             double distance = Math.sqrt(player.getDistanceSq(at.x(), at.y(), at.z()));
             int[] missing = new int[1];
             ship.getActiveChunksSet().forEach((x, z) -> { if (!world.getChunkProvider().chunkExists(x, z)) missing[0]++; });
@@ -409,6 +435,12 @@ public final class AddonTest extends ServerSteps {
         if (flying > 200 && event.getWorld() == world && x > -5 && x < 10 && z > 11 && z < 25) groundLoaded++;
     }
 
+    private final Map<String, Double> places = new HashMap<>();
+    /** For how many ticks each ship has not moved. */
+    private final Map<String, Integer> still = new HashMap<>();
+    /** Where the fastest ship was when the player came back. */
+    private double returned;
+    private int returnedAt;
     private int groundLoaded;
     private int flying;
     private final Map<String, Double> speeds = new HashMap<>();

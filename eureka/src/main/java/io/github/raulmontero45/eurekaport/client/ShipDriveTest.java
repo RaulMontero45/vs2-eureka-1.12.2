@@ -39,6 +39,7 @@ public final class ShipDriveTest implements AutoTest.Step {
     /** Where the ship keeps its helm. */
     private volatile BlockPos helm;
     private int step;
+    private int upSince;
     private int ticks;
     private boolean seen;
     private Vector3d from;
@@ -158,6 +159,7 @@ public final class ShipDriveTest implements AutoTest.Step {
                 hold(mc.gameSettings.keyBindLeft, false);
                 from = at;
                 if (!water) hold(mc.gameSettings.keyBindJump, true);
+                upSince = mc.getIntegratedServer().getTickCounter();
                 return next(String.format("turned left %.0f degrees", turned));
             }
             case 5:
@@ -168,10 +170,10 @@ public final class ShipDriveTest implements AutoTest.Step {
                     return next("stayed on the water");
                 }
                 // Four balloons can lift 20000 kg and the ship weighs 16850, so by the formula it rises 2.1 blocks in 2 seconds, less the delay
-                if (at.y - from.y < 1.7) return fail("up moved " + (at.y - from.y));
+                if (at.y - from.y < 1.7) return fail("up moved " + (at.y - from.y) + " in " + (mc.getIntegratedServer().getTickCounter() - upSince) + " server ticks");
                 hold(mc.gameSettings.keyBindJump, false);
                 hold(ShipControls.DOWN, true);
-                VS2Port.LOGGER.info("[{}] rose {} blocks", name, at.y - from.y);
+                VS2Port.LOGGER.info("[{}] rose {} blocks in {} server ticks", name, at.y - from.y, mc.getIntegratedServer().getTickCounter() - upSince);
                 from = at;
                 return next("");
             case 6:
