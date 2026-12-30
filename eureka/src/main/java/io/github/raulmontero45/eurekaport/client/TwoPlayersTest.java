@@ -41,6 +41,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
     private Vec3d ownPlace;
     private Vec3d otherPlace;
     private double ownDrift;
+    private long lastWatch;
     private int watched;
     private boolean steered;
     private double otherDrift;
@@ -107,7 +108,12 @@ public final class TwoPlayersTest implements AutoTest.Step {
             return;
         }
         watched++;
-        ownDrift = Math.max(ownDrift, onShip(mc.player).distanceTo(ownPlace));
+        double drift = onShip(mc.player).distanceTo(ownPlace);
+        long now = System.currentTimeMillis();
+        if (drift > ownDrift + 0.03) VS2Port.LOGGER.info("[two players test] slipped to {} in tick {}, {} ms after the last: at {} on the ship, speed {} {} {}, on ground {}, other at {}, ship at {}, in the world at {}, near {}", drift, watched, now - lastWatch,
+            onShip(mc.player), mc.player.motionX, mc.player.motionY, mc.player.motionZ, mc.player.onGround, onShip(other()), ship().getTransform().getPositionInWorld(), mc.player.getPositionVector(), mc.world.getEntitiesWithinAABBExcludingEntity(mc.player, mc.player.getEntityBoundingBox().grow(1)));
+        lastWatch = now;
+        ownDrift = Math.max(ownDrift, drift);
         otherDrift = Math.max(otherDrift, onShip(other()).distanceTo(otherPlace));
     }
 
@@ -115,7 +121,7 @@ public final class TwoPlayersTest implements AutoTest.Step {
         watching = false;
         String result = String.format("%s moved %.2f on the ship in %d ticks, saw the other move %.2f, own place %.1f %.1f %.1f, other's %.1f %.1f %.1f", who, ownDrift, watched, otherDrift,
             ownPlace.x, ownPlace.y, ownPlace.z, otherPlace.x, otherPlace.y, otherPlace.z);
-        if (watched < 5 || ownDrift > 0.3 || otherDrift > 0.6 || Math.abs(ownPlace.y) > 0.2 || Math.abs(otherPlace.y) > 0.3) result = "WRONG " + result;
+        if (watched < 5 || ownDrift > 0.15 || otherDrift > 0.6 || Math.abs(ownPlace.y) > 0.2 || Math.abs(otherPlace.y) > 0.3) result = "WRONG " + result;
         return result;
     }
 

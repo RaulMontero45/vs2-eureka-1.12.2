@@ -67,4 +67,14 @@ public abstract class NetHandlerPlayClientMixin {
         if (ShipyardEntities.isThere(entity) != CoreManager.isShipyard((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)) entity.setLocationAndAngles(x, y, z, yaw, pitch);
         original.call(entity, x, y, z, yaw, pitch, steps, teleport);
     }
+
+    /**
+     * While someone rides, the server only tells where they look. The game would still pull them to where they were before they sat
+     * down, and there they push others away. Newer versions let them stay where they are.
+     */
+    @WrapOperation(method = "handleEntityMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;setPositionAndRotationDirect(DDDFFIZ)V"))
+    private void vs2port$stayOnSeat(Entity entity, double x, double y, double z, float yaw, float pitch, int steps, boolean teleport, Operation<Void> original) {
+        if (entity.isRiding()) original.call(entity, entity.posX, entity.posY, entity.posZ, yaw, pitch, steps, teleport);
+        else original.call(entity, x, y, z, yaw, pitch, steps, teleport);
+    }
 }
