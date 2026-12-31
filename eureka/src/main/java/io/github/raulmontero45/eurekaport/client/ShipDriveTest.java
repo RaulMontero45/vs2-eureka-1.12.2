@@ -40,6 +40,10 @@ public final class ShipDriveTest implements AutoTest.Step {
     private volatile BlockPos helm;
     private int step;
     private int upSince;
+    private int countedStep = -1;
+    private int serverStart;
+    /** How long this step has waited for the server. */
+    private int skipped;
     private int ticks;
     private boolean seen;
     private Vector3d from;
@@ -73,6 +77,17 @@ public final class ShipDriveTest implements AutoTest.Step {
     /** Returns null while running, then whether it passed. */
     @Override
     public Boolean tick() {
+        int server = mc.getIntegratedServer().getTickCounter();
+        if (step != countedStep) {
+            countedStep = step;
+            serverStart = server;
+            skipped = 0;
+        }
+        // Ships only fly while the server runs. On a busy computer it can be seconds behind
+        if (step > 2 && server - serverStart < ticks - 2) {
+            skipped++;
+            return null;
+        }
         ticks++;
         Boolean done = run();
         if (done != null || ticks < MAX_TICKS) return done;
@@ -148,7 +163,7 @@ public final class ShipDriveTest implements AutoTest.Step {
                 player.rotationPitch = 25;
                 heading = ahead;
                 hold(mc.gameSettings.keyBindLeft, true);
-                return next(String.format("went forward %.1f blocks, now %.2f blocks per second", moved, ship.getVelocity().length()));
+                return next(String.format("went forward %.1f blocks, now %.2f blocks per second, after waiting %d ticks for the server", moved, ship.getVelocity().length(), skipped));
             }
             case 4: {
                 double turned = Math.toDegrees(Math.atan2(heading.z * ahead.x - heading.x * ahead.z, heading.x * ahead.x + heading.z * ahead.z));

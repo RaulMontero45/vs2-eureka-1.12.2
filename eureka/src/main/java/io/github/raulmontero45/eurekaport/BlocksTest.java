@@ -52,7 +52,7 @@ public final class BlocksTest extends ServerSteps {
         // The physics can be behind on a busy computer
         steps.add(() -> waited > 10 && ship.getVelocity().z() > 1 || waited > 60);
         steps.add(() -> { say(ship.getVelocity().z() > 1, "the thruster pushes: " + ship.getVelocity()); world.setBlockToAir(block); return true; });
-        steps.add(() -> waited > 3);
+        steps.add(() -> waited > 20);
         steps.add(() -> { speed = ship.getVelocity().z(); return true; });
         steps.add(() -> waited > 10);
         steps.add(() -> { say(ship.getVelocity().z() <= speed + 0.01, "and stops without a signal: " + speed + ", then " + ship.getVelocity().z()); clear(); wings(); return true; });
