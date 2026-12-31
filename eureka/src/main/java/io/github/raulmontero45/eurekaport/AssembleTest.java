@@ -62,6 +62,20 @@ public final class AssembleTest implements AutoTest.Step {
     private int frozen;
     private Vec3d last;
 
+    /** How many blocks of a ship are still to go before the server hangs for a moment, like on a busy computer. */
+    private volatile int untilStall;
+    private String size;
+    /** With -Dvs2port.assemblerepeat=20, the first one that often, with the server hanging at a random moment. */
+    private int repeats = Integer.getInteger("vs2port.assemblerepeat", 1);
+
+    public AssembleTest() {
+        ShipApi.onBlockChange((world, ship, pos, before, after) -> {
+            if (untilStall == 0 || world.isRemote || after.getBlock() != Blocks.AIR || --untilStall > 0) return;
+            VS2Port.LOGGER.info("[assemble test] the server hangs while the ship becomes blocks");
+            try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        });
+    }
+
     @Override
     public Boolean tick() {
         ticks++;
@@ -144,6 +158,8 @@ public final class AssembleTest implements AutoTest.Step {
                 lowestFeet = Double.MAX_VALUE;
                 feetBefore = player.posY;
                 player.closeScreen();
+                size = String.valueOf(ShipApi.shipAt(mc.world, deck).getShipAABB());
+                untilStall = what != Build.BIG_RAFT ? 0 : repeats > 1 ? 1 + (int) (Math.random() * 1600) : 1200;
                 player.sendChatMessage("/vs2 unmake " + ShipApi.shipAt(mc.world, deck).getId());
                 return next();
             case 5: {
@@ -154,8 +170,17 @@ public final class AssembleTest implements AutoTest.Step {
                     EntityPlayerMP server = mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
                     trace.append(String.format("%n%d y %.4f speed %.4f ground %b in %s ship %s server %.4f", ticks, player.posY, player.motionY, player.onGround,
                         mc.world.getBlockState(feet).getBlock().getRegistryName(), ship == null ? "gone" : String.format("%.4f", ShipApi.toWorld(ship, new Vec3d(deck).add(0.5, 1, 0.5)).y), server.posY));
+                    if (ship != null) trace.append(" size ").append(ship.getShipAABB()).append(" in world ").append(ship.getWorldAABB()).append(" deck ").append(mc.world.getBlockState(deck).getBlock().getRegistryName())
+                        .append(" chunks ").append(ship.getActiveChunksSet().getSize()).append(" exact ").append(player.posY).append(" on ").append(ShipApi.toShip(ship, player.getPositionVector()).y)
+                        .append(" loaded ").append(mc.world.getChunkProvider().getLoadedChunk(deck.getX() >> 4, deck.getZ() >> 4) != null)
+                        .append(" boxes ").append(mc.world.getCollisionBoxes(null, new AxisAlignedBB(deck)).size()).append(" touching ").append(ShipApi.shipsTouching(mc.world, player.getEntityBoundingBox().grow(0.5)).iterator().hasNext());
                 }
                 if (ship != null) {
+                    String left = String.valueOf(ship.getShipAABB());
+                    if (!left.equals(size)) {
+                        failures += "\n" + what + ": the ship shrank under the player from " + size + " to " + left;
+                        size = left;
+                    }
                     lowest = Math.min(lowest, height(player));
                     if (ticks > 200) return wait("the ship does not become blocks");
                     gone = ticks;
@@ -174,9 +199,11 @@ public final class AssembleTest implements AutoTest.Step {
                 lowest = Math.min(lowest, lowestFeet - Math.min(feetBefore, player.posY));
                 String at = " stands on " + mc.world.getBlockState(below).getBlock().getRegistryName() + ", lowest " + lowest;
                 VS2Port.LOGGER.info("[assemble test] {} back to blocks: the player{}", what, at);
+                if (Boolean.getBoolean("vs2port.assembletrace")) VS2Port.LOGGER.info("[assemble test] trace {}", trace);
                 if (lowest < -0.02 || !player.onGround || player.isInWater() || !(mc.world.getBlockState(below).getBlock() == Blocks.PLANKS || mc.world.getBlockState(below).getBlock() == Blocks.OAK_STAIRS)) {
                     failures += "\n" + what + " back to blocks: the player" + at + trace;
                 }
+                if (failures.isEmpty() && --repeats > 0) build--;
                 if (++build <= Integer.parseInt(RANGE[1])) {
                     step = 0;
                     ticks = 0;

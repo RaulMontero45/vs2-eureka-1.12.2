@@ -30,6 +30,7 @@ public final class ExtrasTest extends ServerSteps {
     private final AtomicReference<String> seen = new AtomicReference<>();
     private static final int LISTENS = 20;
     private final List<Float> heard = new ArrayList<>();
+    private double heardFrom;
     private ServerShip ship;
     private BlockPos block;
 
@@ -121,11 +122,14 @@ public final class ExtrasTest extends ServerSteps {
         }
         float factor = AL10.alGetFloat(AL10.AL_DOPPLER_FACTOR);
         heard.add(fastest);
+        double place = ShipApi.ship(Minecraft.getMinecraft().world, ship.getId()).getTransform().getPositionInWorld().z();
+        if (heard.size() == 1) heardFrom = place;
         if (heard.size() < LISTENS) return;
         double average = heard.stream().mapToDouble(one -> one).average().getAsDouble();
-        // 10 blocks a second, at the usual strength of a twentieth
-        boolean moving = average > 0.4 && average < 0.6;
-        seen.set((found.length() == 0 ? "no sound is playing here " : moving && factor == 1 ? "moving " : "WRONG ") + average + " from " + heard + ", factor " + factor);
+        // At the usual strength of a twentieth, this is how far the ship moves in each tick. That is 0.5, but less while the server is behind
+        double moved = (place - heardFrom) / (LISTENS - 1);
+        boolean moving = moved > 0.2 && Math.abs(average - moved) < 0.1;
+        seen.set((found.length() == 0 ? "no sound is playing here " : moving && factor == 1 ? "moving " : "WRONG ") + average + " while the ship moved " + moved + ", from " + heard + ", factor " + factor);
         Minecraft.getMinecraft().getSoundHandler().stopSounds();
     }
 

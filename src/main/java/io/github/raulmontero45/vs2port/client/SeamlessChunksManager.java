@@ -49,8 +49,19 @@ public final class SeamlessChunksManager {
         CoreManager.core().getShipLoadEventClient().on(event -> onShipLoad(event.getShip()));
         CoreManager.core().getShipUnloadEventClient().on(event -> {
             long ship = event.getShip().getId();
-            Minecraft.getMinecraft().addScheduledTask(() -> onShipUnload(ship));
+            ChunkClaim claim = event.getShip().getChunkClaim();
+            Minecraft.getMinecraft().addScheduledTask(() -> {
+                forget(claim);
+                onShipUnload(ship);
+            });
         });
+    }
+
+    /** What still waited for a ship that is gone would wait forever. */
+    private static void forget(ChunkClaim claim) {
+        SHIP_QUEUED_UPDATES.remove(claim);
+        STALLED_CHUNKS.removeIf((long chunk) -> claim.contains((int) chunk, (int) (chunk >> 32)));
+        QUEUED_UPDATES.keySet().removeIf((long chunk) -> claim.contains((int) chunk, (int) (chunk >> 32)));
     }
 
     /**

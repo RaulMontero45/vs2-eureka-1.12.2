@@ -111,6 +111,10 @@ public final class CoreManager {
         if (current != null) core.getHooks().onReceiveServer(data, current.wrap(player));
     }
 
+    static void shipsStopping() {
+        if (ships != null) ships.stopping();
+    }
+
     static void stopShips() {
         if (ships != null) ships.stop();
         ships = null;

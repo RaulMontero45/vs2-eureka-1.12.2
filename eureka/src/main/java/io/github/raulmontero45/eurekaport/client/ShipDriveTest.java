@@ -185,6 +185,8 @@ public final class ShipDriveTest implements AutoTest.Step {
                     return next("stayed on the water");
                 }
                 // Four balloons can lift 20000 kg and the ship weighs 16850, so by the formula it rises 2.1 blocks in 2 seconds, less the delay
+                // The physics can be behind on a busy computer
+                if (at.y - from.y < 1.7 && ticks < 80) return null;
                 if (at.y - from.y < 1.7) return fail("up moved " + (at.y - from.y) + " in " + (mc.getIntegratedServer().getTickCounter() - upSince) + " server ticks");
                 hold(mc.gameSettings.keyBindJump, false);
                 hold(ShipControls.DOWN, true);

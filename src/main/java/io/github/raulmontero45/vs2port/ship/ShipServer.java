@@ -157,6 +157,7 @@ public final class ShipServer {
         BlockPhysics.Info old = blocks.get(before);
         BlockPhysics.Info now = blocks.get(after);
         if (old.type == now.type && old.mass == now.mass) return;
+        if (newShips.isLanding((WorldServer) world, pos)) return;
         ships.onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimensionId(world), old.type, now.type, old.mass, now.mass);
         if (VS2Config.enableConnectivity && old.type != now.type && terrain != null && core.isChunkInShipyard(chunkX, chunkZ)) {
             terrain.changed.add(pos);
@@ -246,6 +247,9 @@ public final class ShipServer {
     }
 
     NewShips newShips() { return newShips; }
+
+    /** Before the last save. */
+    public void stopping() { newShips.finish(); }
 
     public void stop() {
         NewShips.forget();
