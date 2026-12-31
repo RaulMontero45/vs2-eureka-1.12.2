@@ -194,6 +194,8 @@ translated from the VS2 class for the same feature:
 - `ShipWeather`, called by `WorldServerMixin`, `WorldMixin`, `MeltingBlocksMixin` and `EntityLightningBoltMixin`: snow, ice
   and lightning. Ship chunks get weather like all others, but climate, lamps and roofs count where the ship is.
 - `WorldEntitySpawnerMixin`: mobs appear on ships. The game only looks around players, so this adds the ships' chunks.
+- `ShipVillages`, `VillageCollectionMixin`, `VillageMixin`, `VillageSiegeMixin`: villages on ships. Their doors stay among the ship's
+  blocks, and everyone who asks where the village is hears where the ship is. A ship never shares a village with the ground.
 - `EntityPlayerMPMixin`, `EntityLivingMixin`: players and mobs that are saved on a ship come back on it, also if it moved.
 - `PlayerChunkMapEntryMixin`: plants grow on ships.
 - `ShipyardEntities` decides what lives in the shipyard: minecarts, armor stands, end crystals, item frames, paintings, leash

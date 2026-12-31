@@ -168,6 +168,7 @@ Different on purpose:
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.
 - Turning a very big ship back into blocks high above the ground can freeze the game for a few seconds.
+- Villagers have homes on ships, but mobs can't open doors there. VS2 doesn't change that either.
 - Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned by 15 degrees or more, most of
   them get stuck at walls instead of walking around. VS2 looks for the way in the same manner.
 
