@@ -25,14 +25,20 @@ import net.minecraft.world.WorldServer;
 public final class NewShips {
 
     private static final int MAX_WAIT_TICKS = 20;
+    /** Long enough for the players' games to hear that a ship is gone. */
+    private static final int GONE_TICKS = 100;
     /** For this long, entities don't wait for the blocks of a new ship, because until then the old blocks hold them. */
     private static final int SPAWN_GRACE_PERIOD_TICKS = 100;
     private static final Map<Long, Integer> RECENTLY_SPAWNED = new ConcurrentHashMap<>();
 
     private final List<Waiting> waiting = new ArrayList<>();
+    private final List<Gone> gone = new ArrayList<>();
 
     /** @param landing the ship that becomes blocks, or null for a new one */
     private record Waiting(WorldServer world, long[] chunks, int since, ServerShip landing, AxisAlignedBB around) { }
+
+    /** Chunks of a ship that became blocks. */
+    private record Gone(WorldServer world, long[] chunks, int until) { }
 
     static void markRecentlySpawned(WorldServer world, long ship) { RECENTLY_SPAWNED.put(ship, world.getMinecraftServer().getTickCounter()); }
 
@@ -55,6 +61,8 @@ public final class NewShips {
     void land(WorldServer world, List<BlockPos> from, ServerShip ship, AxisAlignedBB around) {
         Set<Long> chunks = new LinkedHashSet<>();
         for (BlockPos pos : from) chunks.add(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        // Its chunks can go a moment before the ship does, and then everyone has to wait
+        RECENTLY_SPAWNED.remove(ship.getId());
         pause(world, chunks, ship, around);
     }
 
@@ -74,13 +82,22 @@ public final class NewShips {
             if (late) VS2Port.LOGGER.debug("The chunks of a new ship were not sent in time, perhaps because nobody is near");
             it.remove();
             if (one.landing != null) {
-                // The players have the blocks now. The ship goes before its own blocks do, so that there is always something to stand on
+                // The players have the blocks now, and what they stand on is the ship until it goes. The core tells them of that a
+                // moment later, so its own blocks have to wait. Their games forget those with the ship
                 ShipBuilder.lift(one.world, one.around);
                 remove(one.landing);
+                gone.add(new Gone(one.world, one.chunks, tick + GONE_TICKS));
+                continue;
             }
             // Once everything has been sent to the players, they can go on
             Network.sendChunkUpdates(one.world, one.chunks, true);
         }
+        // For players who never knew the ship
+        gone.removeIf(one -> {
+            if (tick < one.until) return false;
+            Network.sendChunkUpdates(one.world, one.chunks, true);
+            return true;
+        });
     }
 
     /**
@@ -99,6 +116,7 @@ public final class NewShips {
     void finish() {
         for (Waiting one : waiting) if (one.landing != null) remove(one.landing);
         waiting.clear();
+        gone.clear();
     }
 
     private static void remove(ServerShip ship) {

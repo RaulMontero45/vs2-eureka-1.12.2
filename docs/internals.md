@@ -117,7 +117,7 @@ are in the way, so that it never destroys a building.
 For the players, a landing ship stays as it was until its blocks are in the world: `NewShips.land` holds back the changes in
 the ship's own chunks, and `ShipBuilder.land` sends the new blocks at once. The
 core doesn't hear that the ship's blocks go, or it would tell the players of a ship that gets smaller and smaller under their feet.
-Once everything is sent, the whole ship goes, and only then its blocks.
+Once everything is sent, the whole ship goes. Its own blocks are held back until then, and the players' games drop them with it.
 Its message about that overtakes the block changes, and whoever stood on a large ship would fall. The blocks may be up to half
 a block higher than the ship was, so `SeamlessChunksManager` lifts the player when the ship goes.
 
