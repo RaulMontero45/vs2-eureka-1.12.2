@@ -12,6 +12,7 @@ import net.minecraft.entity.ai.EntityAIMoveIndoors;
 import net.minecraft.entity.ai.EntityAIRestrictOpenDoor;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathPoint;
@@ -21,6 +22,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.Village;
 import net.minecraft.village.VillageDoorInfo;
 import net.minecraft.village.VillageSiege;
+import net.minecraft.world.WorldServer;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.ServerShip;
@@ -65,6 +67,7 @@ public final class VillageTest extends ServerSteps {
         steps.add(() -> waited > 5 && !world.isDaytime());
         steps.add(() -> { siege(); return true; });
         steps.add(() -> { indoors(); return true; });
+        steps.add(() -> { portal(); return true; });
         steps.add(() -> {
             for (Entity one : world.getEntitiesWithinAABB(EntityZombie.class, player.getEntityBoundingBox().grow(80))) one.setDead();
             made.forEach(Entity::setDead);
@@ -152,6 +155,32 @@ public final class VillageTest extends ServerSteps {
         int before = zombies();
         for (int i = 0; i < 80 && zombies() == before; i++) sieges.forEach(VillageSiege::tick);
         say(zombies() > before, "zombies attack the ship's village: " + before + ", then " + zombies());
+    }
+
+    /** An animal that goes through a portal on the ship. */
+    private void portal() {
+        BlockPos corner = deck.add(8, 1, 1);
+        for (BlockPos pos : BlockPos.getAllInBox(corner, corner.add(3, 4, 0))) world.setBlockState(pos, Blocks.OBSIDIAN.getDefaultState(), 2);
+        for (BlockPos pos : BlockPos.getAllInBox(corner.add(1, 1, 0), corner.add(2, 3, 0))) world.setBlockToAir(pos);
+        say(Blocks.PORTAL.trySpawnPortal(world, corner.add(1, 1, 0)), "a portal opens on the ship");
+        EntityPig pig = new EntityPig(world);
+        Vec3d at = ShipApi.toWorld(ship, new Vec3d(corner).add(1.5, 1, 0.5));
+        pig.setPosition(at.x, at.y, at.z);
+        world.spawnEntity(pig);
+        pig.setPortal(corner.add(1, 1, 0));
+        Vec3d part = pig.getLastPortalVec();
+        say(part.x >= 0 && part.x <= 1 && part.y > 0.9 && part.y <= 1, "it stands at the bottom of the portal: " + part);
+        // The game only builds a portal for players
+        WorldServer nether = world.getMinecraftServer().getWorld(-1);
+        EntityPig guide = new EntityPig(nether);
+        guide.setPosition(at.x / 8, 70, at.z / 8);
+        nether.getDefaultTeleporter().makePortal(guide);
+        Entity there = pig.changeDimension(-1);
+        boolean inside = false;
+        if (there != null) for (BlockPos pos : BlockPos.getAllInBox(new BlockPos(there), new BlockPos(there).up())) inside |= there.world.getBlockState(pos).getBlock() == Blocks.PORTAL;
+        say(inside && Math.abs(there.posX - at.x / 8) < 150 && Math.abs(there.posZ - at.z / 8) < 150, "and gets to a portal in the nether: "
+            + (there == null ? null : there.getPositionVector() + " in " + there.dimension) + ", expected near " + at.x / 8 + " " + at.z / 8 + ", the old one was at " + pig.getPositionVector());
+        if (there != null) there.setDead();
     }
 
     private void indoors() {

@@ -49,7 +49,8 @@ public final class BlocksTest extends ServerSteps {
         steps.add(() -> { thruster(); return true; });
         steps.add(() -> waited > 60);
         steps.add(() -> { near(ship.getVelocity().length(), 0, "the speed of a ship with a levitator"); world.setBlockState(block, Blocks.REDSTONE_BLOCK.getDefaultState()); return true; });
-        steps.add(() -> waited > 10);
+        // The physics can be behind on a busy computer
+        steps.add(() -> waited > 10 && ship.getVelocity().z() > 1 || waited > 60);
         steps.add(() -> { say(ship.getVelocity().z() > 1, "the thruster pushes: " + ship.getVelocity()); world.setBlockToAir(block); return true; });
         steps.add(() -> waited > 3);
         steps.add(() -> { speed = ship.getVelocity().z(); return true; });

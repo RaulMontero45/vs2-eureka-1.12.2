@@ -22,6 +22,10 @@ import io.github.raulmontero45.vs2port.ship.ShipSpot;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.block.BlockPortal;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MoverType;
@@ -164,6 +168,30 @@ public abstract class EntityMixin implements ShipRider {
 
     @Inject(method = "doBlockCollisions", at = @At("TAIL"))
     private void vs2port$touchShipBlocks(CallbackInfo ci) { ShipBlocksNearby.touchBlocks((Entity) (Object) this); }
+
+    /**
+     * Which part of the portal someone stands in, from 0 to 1, so that they leave the other one at the same part. For a portal on a
+     * ship, the game would get millions, and send them that far away. Newer versions limit it to the portal as well.
+     */
+    @WrapOperation(method = "setPortal", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/MathHelper;pct(DDD)D", ordinal = 0))
+    private double vs2port$acrossPortal(double value, double from, double to, Operation<Double> original, @Local(argsOnly = true) BlockPos portal) {
+        Entity self = (Entity) (Object) this;
+        Ship ship = Ships.owning(self.world, portal);
+        if (ship == null) return original.call(value, from, to);
+        Vec3d there = Ships.transform(ship.getWorldToShip(), self.getPositionVector());
+        IBlockState state = self.world.getBlockState(portal);
+        boolean alongZ = state.getBlock() == Blocks.PORTAL && state.getValue(BlockPortal.AXIS) == EnumFacing.Axis.Z;
+        // The game only uses how large it is, not whether it is negative
+        return Math.min(1, Math.abs(original.call(value + (alongZ ? there.z - self.posZ : there.x - self.posX), from, to)));
+    }
+
+    @WrapOperation(method = "setPortal", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/MathHelper;pct(DDD)D", ordinal = 1))
+    private double vs2port$upPortal(double value, double from, double to, Operation<Double> original, @Local(argsOnly = true) BlockPos portal) {
+        Entity self = (Entity) (Object) this;
+        Ship ship = Ships.owning(self.world, portal);
+        if (ship == null) return original.call(value, from, to);
+        return MathHelper.clamp(original.call(value + Ships.transform(ship.getWorldToShip(), self.getPositionVector()).y - self.posY, from, to), 0, 1);
+    }
 
     @Inject(method = "onEntityUpdate", at = @At("HEAD"))
     private void vs2port$findSealedAir(CallbackInfo ci) { SealedAir.update((Entity) (Object) this); }
