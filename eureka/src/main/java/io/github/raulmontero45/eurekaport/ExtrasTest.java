@@ -19,8 +19,12 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeColorHelper;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.joml.Vector3d;
 import org.lwjgl.openal.AL10;
+import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.core.api.ships.ServerShip;
 
 /** Teleporting onto ships, colors, doppler, and air pockets if the settings have them on. */
@@ -30,7 +34,10 @@ public final class ExtrasTest extends ServerSteps {
     private final AtomicReference<String> seen = new AtomicReference<>();
     private static final int LISTENS = 20;
     private final List<Float> heard = new ArrayList<>();
-    private double heardFrom;
+    /** How far the ship moved on the player's screen in each of those ticks. */
+    private final List<Double> moved = new ArrayList<>();
+    private double place = Double.NaN;
+    private int listened;
     private ServerShip ship;
     private BlockPos block;
 
@@ -55,8 +62,7 @@ public final class ExtrasTest extends ServerSteps {
             return true;
         });
         steps.add(() -> { if (waited == 5) Minecraft.getMinecraft().addScheduledTask(this::play); return waited > 25; });
-        // A single tick can be off, because ships catch up on the player's screen after a slow moment
-        steps.add(() -> { if (waited <= LISTENS) Minecraft.getMinecraft().addScheduledTask(this::listen); return waited > LISTENS; });
+        steps.add(() -> { MinecraftForge.EVENT_BUS.register(this); return true; });
         steps.add(() -> seen.get() != null);
         steps.add(() -> { say(seen.get().startsWith("moving") || seen.get().startsWith("no sound"), "doppler: " + seen.get()); command("vs delete @v[id=" + ship.getId() + "]"); return true; });
         steps.add(() -> { pool(); return true; });
@@ -109,27 +115,43 @@ public final class ExtrasTest extends ServerSteps {
         Minecraft.getMinecraft().getSoundHandler().playSound(PositionedSoundRecord.getRecordSoundRecord(SoundEvents.RECORD_CAT, block.getX() + 0.5F, block.getY() + 0.5F, block.getZ() + 0.5F));
     }
 
-    /** Asks the sound library itself. */
-    private void listen() {
-        StringBuilder found = new StringBuilder();
+    /**
+     * Asks the sound library itself, just before the next tick, because it changes speeds on its own thread. Both can be off by a tick
+     * on a slow computer, so this compares the last twenty and tries for a while.
+     */
+    @SubscribeEvent
+    public void listen(TickEvent.ClientTickEvent event) {
+        if (!(ShipApi.ship(Minecraft.getMinecraft().world, ship.getId()) instanceof ClientShip drawn)) return;
+        if (event.phase == TickEvent.Phase.END) {
+            double now = drawn.getRenderTransform().getPositionInWorld().z();
+            if (!Double.isNaN(place)) moved.add(now - place);
+            place = now;
+            return;
+        }
+        if (moved.isEmpty()) return;
+        boolean playing = false;
         float fastest = 0;
         for (int source = 0; source < 256; source++) {
             if (!AL10.alIsSource(source) || AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) continue;
             float[] speed = new float[3];
             AL10.alGetSourcefv(source, AL10.AL_VELOCITY, speed);
-            found.append(Arrays.toString(speed));
-            fastest = Math.max(fastest, speed[2]);
+            playing = true;
+            if (Math.abs(speed[2]) > Math.abs(fastest)) fastest = speed[2];
         }
-        float factor = AL10.alGetFloat(AL10.AL_DOPPLER_FACTOR);
         heard.add(fastest);
-        double place = ShipApi.ship(Minecraft.getMinecraft().world, ship.getId()).getTransform().getPositionInWorld().z();
-        if (heard.size() == 1) heardFrom = place;
-        if (heard.size() < LISTENS) return;
-        double average = heard.stream().mapToDouble(one -> one).average().getAsDouble();
-        // At the usual strength of a twentieth, this is how far the ship moves in each tick. That is 0.5, but less while the server is behind
-        double moved = (place - heardFrom) / (LISTENS - 1);
-        boolean moving = moved > 0.2 && Math.abs(average - moved) < 0.1;
-        seen.set((found.length() == 0 ? "no sound is playing here " : moving && factor == 1 ? "moving " : "WRONG ") + average + " while the ship moved " + moved + ", from " + heard + ", factor " + factor);
+        if (heard.size() > LISTENS) {
+            heard.remove(0);
+            moved.remove(0);
+        }
+        if (++listened < LISTENS) return;
+        float factor = AL10.alGetFloat(AL10.AL_DOPPLER_FACTOR);
+        double sound = heard.stream().mapToDouble(one -> one).average().getAsDouble();
+        // The usual strength is a twentieth, so this is how far the ship moves in each tick
+        double way = moved.stream().mapToDouble(one -> one).average().getAsDouble();
+        boolean right = way > 0.2 && Math.abs(sound - way) < 0.05 && factor == 1;
+        if (playing && !right && listened < 100) return;
+        MinecraftForge.EVENT_BUS.unregister(this);
+        seen.set((!playing ? "no sound is playing here " : right ? "moving " : "WRONG ") + sound + " while the ship moved " + way + " after " + listened + " ticks, from " + heard + " and " + moved + ", factor " + factor);
         Minecraft.getMinecraft().getSoundHandler().stopSounds();
     }
 
