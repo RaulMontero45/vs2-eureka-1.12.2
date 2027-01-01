@@ -23,20 +23,23 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 /** Burns fuel to make the ship faster. Translated from Eureka's EngineBlock (Apache-2.0). */
-public final class EngineBlock extends BlockHorizontal {
+public class EngineBlock extends BlockHorizontal {
 
     /** Blocks can only keep 16 states in this game version, too few for this and the direction, so the {@link EngineTile} knows it. */
     private static final PropertyInteger HEAT = PropertyInteger.create("heat", 0, 4);
     public static final EngineBlock INSTANCE = new EngineBlock();
 
-    private EngineBlock() {
+    private EngineBlock() { this("eurekaport", "engine"); }
+
+    /** For addons with their own kind. Register it yourself. */
+    protected EngineBlock(String mod, String name) {
         super(Material.ROCK);
         setHardness(3.5F);
         setHarvestLevel("pickaxe", 0);
         setSoundType(SoundType.STONE);
         setCreativeTab(EurekaPort.TAB);
-        setRegistryName("eurekaport", "engine");
-        setTranslationKey("eurekaport.engine");
+        setRegistryName(mod, name);
+        setTranslationKey(mod + "." + name);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(HEAT, 0));
     }
 

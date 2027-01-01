@@ -23,7 +23,9 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipBuilder` | Moves blocks out of the world and into a ship, and back |
 | `ship.ShipLight` | Lights the blocks after they moved |
 | `ship.NewShips` | Holds back the disappearing blocks until players have the new ship, or the new blocks when a ship lands |
-| `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat` |
+| `ship.ShipSave` | Saves where the ships are, in `data/vs2port_ships.dat`, and a complete copy next to it |
+| `ship.MoveSaver` | Saves the chunks and the ships right after blocks became a ship or ground again |
+| `ship.ShipCheck` | Compares each ship of an opened world with its blocks, once |
 | `Network` | Carries the core's own packets between server and client |
 | `ship.Ships` | Finds ships and converts places between ship and world |
 | `ship.ShipCollision` | Stops entities at ship blocks |
@@ -35,6 +37,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `ship.ShipEntities` | Brings what ship blocks make, such as dropped items, to where the ship appears |
 | `ship.ShipyardEntities` | Decides which entities stay with their block, and puts who sits on them into the world |
 | `ship.ShipRayTracer` | Finds ship blocks along a line, for aiming and arrows |
+| `Guard` | Runs what belongs to addons, so that their errors only end up in the log |
 | `api.ShipApi`, `api.ShipDriver`, `api.ShipPhysics`, `api.PhysicsTile`, `api.WingBlock`, `api.ShipDrawListener`, `api.PhysicsEntity`, `api.BlockStateRegistry`, `api.CopyableBlock`, `api.AssemblyListener` | What addons may use, see [addons.md](addons.md) |
 | `ship.ShipSeat` | The invisible thing a player who steers sits on |
 | `client.ShipControls` | Sends the pressed keys to the server |
@@ -47,6 +50,7 @@ vs-core is Java 17 bytecode, so regular 1.12.2 Forge (Java 8) can't load it. Tha
 | `core.CoreHooks`, `GameHooks` | Answer vs-core's questions about the game. Only `GameHooks` needs Minecraft |
 | `ShipCommand`, `VsCommand` | `/vs2`, and VS2's own `/vs` |
 | `ShipItems` | VS2's tools |
+| `client.ShipDraw` | Tilts riders, turns names to the player, and knows how far away ships reach |
 | `client.ShipOutlines` | Draws the boxes, center of mass and forces of ships with F3+B |
 | `client.ShipInfo` | Weights in tooltips, the F3 screen and VS2's debug text |
 | `ShipTest`, `client.ShipViewTest`, `client.ShipPlayTest`, `AutoTest` | The in-game test |
@@ -122,7 +126,25 @@ Its message about that overtakes the block changes, and whoever stood on a large
 a block higher than the ship was, so `SeamlessChunksManager` lifts the player when the ship goes.
 
 Minecraft saves shipyard chunks like any others. `ShipSave` stores the rest (position, claim and so on) as the core's
-own data. If that file can't be read, the world refuses to open, because continuing would overwrite it.
+own data.
+
+### What a crash can do
+
+- The game writes over `vs2port_ships.dat`. If it is stopped in the middle, half a file is left. So each save first makes `vs2port_ships_backup.dat`
+  complete, under another name until it is on the disk. A damaged file is replaced by it and kept as `.damaged`. If both can't be read, the world
+  refuses to open, because continuing would overwrite them.
+- The game saves chunks and ships at different times. `MoveSaver` saves both at the end of each tick in which blocks moved: first where the
+  blocks went, then the ships, then where they came from. A kill at any moment can leave the blocks twice, but never lose them.
+- Blocks without a ship, left by such a kill, are removed before their place is used for a new ship (`ShipBuilder.clear`).
+- A ship without blocks is removed when it is loaded, and one whose weight doesn't fit its blocks is weighed again. Addons hear
+  what blocks it has (`ShipApi.onShipLoaded`), and Eureka counts its parts again.
+- `ShipBuilder.move` does everything that can fail before it moves anything, and puts everything back if it fails later.
+
+### Files
+
+Each ship has its own region file, because ships are 4096 blocks apart. This game version is slow at opening them and kept at most 256 open. So a
+new ship goes in the middle of a region and of a chunk, and not where four of them meet (`ShipBuilder.home`), empty chunks around ships are neither
+saved nor looked for (`AnvilChunkLoaderMixin`), and more files stay open (`RegionFileCacheMixin`).
 
 ## What players see
 
@@ -201,6 +223,9 @@ translated from the VS2 class for the same feature:
   blocks, and everyone who asks where the village is hears where the ship is. A ship never shares a village with the ground.
 - `EntityPlayerMPMixin`, `EntityLivingMixin`: players and mobs that are saved on a ship come back on it, also if it moved.
 - `PlayerChunkMapEntryMixin`: plants grow on ships.
+- `NetHandlerLoginServerMixin`: waits until the last packet of the login is sent. Otherwise the connection could already be in the playing state,
+  and the player was sent away with "Can't serialize unregistered packet".
+- `CommandTPMixin`, `CommandTeleportMixin`: mobs that are sent to a block of a ship arrive where it appears.
 - `ShipyardEntities` decides what lives in the shipyard: minecarts, armor stands, end crystals, item frames, paintings, leash
   knots and seats. `EntityTrackerEntryMixin`, `client.ShipAim` and `ShipRenderer` send them to players, let players aim at them,
   and draw them. `WorldMixin` lets searches in the world find them, and `EntityMixin` moves a minecart that runs off the
@@ -278,8 +303,7 @@ To change weights, put files into `config/vs2port/vs_mass`. They look like VS2's
 ```
 
 They come before what addons set with `ShipApi.setBlockWeight`, and that comes before our own file. Tags only work for blocks that
-have no entry by name. See `BlockWeights.tagsOf` for the ones it knows. Ships keep the weight they were saved with until
-`/vs remass @v`.
+have no entry by name. See `BlockWeights.tagsOf` for the ones it knows. Ships are weighed again when the world is opened the next time.
 
 ## Testing in game
 

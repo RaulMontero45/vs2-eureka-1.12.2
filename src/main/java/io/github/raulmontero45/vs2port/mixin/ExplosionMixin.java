@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipEntities;
 import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -25,15 +26,20 @@ public abstract class ExplosionMixin {
 
     @WrapMethod(method = "doExplosionA")
     private void vs2port$explodeShips(Operation<Void> original) {
-        original.call();
         ExplosionAccessor self = (ExplosionAccessor) this;
         World world = self.vs2port$getWorld();
         double x = self.vs2port$getX();
         double y = self.vs2port$getY();
         double z = self.vs2port$getZ();
+        // A bed or an end crystal on a ship. What is around it is in the world, and the ship itself comes below, like any other
+        Vec3d inWorld = ShipEntities.toWorld(world, x, y, z);
+        self.vs2port$setX(inWorld.x);
+        self.vs2port$setY(inWorld.y);
+        self.vs2port$setZ(inWorld.z);
+        original.call();
         vs2port$onShip = true;
         try {
-            for (Vec3d at : ShipBlocksNearby.toNearbyShips(world, x, y, z, self.vs2port$getSize())) {
+            for (Vec3d at : ShipBlocksNearby.toNearbyShips(world, inWorld.x, inWorld.y, inWorld.z, self.vs2port$getSize())) {
                 self.vs2port$setX(at.x);
                 self.vs2port$setY(at.y);
                 self.vs2port$setZ(at.z);

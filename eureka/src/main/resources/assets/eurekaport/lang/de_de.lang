@@ -1,0 +1,7 @@
+itemGroup.eurekaport=VS Eureka
+tile.eurekaport.oak_ship_helm.name=Steuerruder
+tile.eurekaport.anchor.name=Anker
+tile.eurekaport.engine.name=Schiffsmotor
+tile.eurekaport.floater.name=Schwimmer
+tile.eurekaport.ballast.name=Ballast
+tile.eurekaport.balloon.name=Ballon

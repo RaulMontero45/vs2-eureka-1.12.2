@@ -21,6 +21,9 @@ public final class EurekaApi {
         void updateSignal(IBlockState state, World world, BlockPos pos);
     }
 
+    /** Goes up when something is added here. */
+    public static final int API_VERSION = 1;
+
     private static final List<SignalOverride> OVERRIDES = new CopyOnWriteArrayList<>();
 
     private EurekaApi() { }
@@ -92,6 +95,9 @@ public final class EurekaApi {
         IBlockState state = world.getBlockState(pos);
         if (state.getBlock() instanceof SignalControlled block) block.updateSignal(state, world, pos);
     }
+
+    /** What moves the ship of this block, or null if there is no such ship. Only on the server. */
+    public static EurekaControl getShipControl(World world, BlockPos pos) { return control(world, pos); }
 
     private static EurekaControl control(World world, BlockPos pos) { return world.isRemote ? null : Helms.controlAt(world, pos); }
 }

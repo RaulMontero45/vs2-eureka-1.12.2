@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
+import net.minecraft.world.chunk.Chunk;
 import org.joml.Vector3d;
 import org.joml.Intersectiond;
 import net.minecraft.server.management.PlayerChunkMapEntry;
@@ -125,7 +127,7 @@ public final class ShipBlocksNearby {
             || pos.getX() >= box.maxX() || pos.getY() >= box.maxY() || pos.getZ() >= box.maxZ());
     }
 
-    /** The chunks of all ships in this world that somebody sees. */
+    /** The chunks of all ships in this world that somebody sees, without the empty ones around them. */
     public static List<ChunkPos> shipChunksWithPlayers(WorldServer world) {
         List<ChunkPos> found = new ArrayList<>();
         ShipServer server = CoreManager.ships();
@@ -135,22 +137,39 @@ public final class ShipBlocksNearby {
             if (!ship.getChunkClaimDimension().equals(dimension)) continue;
             ship.getActiveChunksSet().forEach((x, z) -> {
                 PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(x, z);
-                if (entry != null && entry.isSentToPlayers()) found.add(new ChunkPos(x, z));
+                if (entry == null || !entry.isSentToPlayers()) return;
+                for (ExtendedBlockStorage storage : world.getChunk(x, z).getBlockStorageArray()) {
+                    if (storage == Chunk.NULL_BLOCK_STORAGE || storage.isEmpty()) continue;
+                    found.add(new ChunkPos(x, z));
+                    return;
+                }
             });
         }
         return found;
     }
 
+    /** The highest ship block that rain falls on in this column, and how high its top is in the world. */
+    public record RainHit(BlockPos block, double height) { }
+
     /** The lowest place above the world's highest block, and above all ships, where rain still falls. */
     public static BlockPos rainHeight(World world, BlockPos ground) {
-        if (ground.getY() >= 256 || CoreManager.isShipyard(ground.getX() >> 4, ground.getZ() >> 4)) return ground;
+        if (ground.getY() >= 256) return ground;
+        RainHit hit = rainHit(world, ground);
+        return hit == null || hit.height <= ground.getY() ? ground : new BlockPos(ground.getX(), MathHelper.floor(Math.nextDown(hit.height)) + 1, ground.getZ());
+    }
+
+    /** Null if there is none above the middle of this block. */
+    public static RainHit rainHit(World world, BlockPos ground) {
+        if (CoreManager.isShipyard(ground.getX() >> 4, ground.getZ() >> 4)) return null;
         Vec3d from = new Vec3d(ground.getX() + 0.5, 256, ground.getZ() + 0.5);
         Vec3d to = new Vec3d(ground.getX() + 0.5, ground.getY() + 0.5, ground.getZ() + 0.5);
-        double highest = Double.NEGATIVE_INFINITY;
+        RainHit highest = null;
         for (Ship ship : Ships.touching(world, new AxisAlignedBB(to.x, to.y, to.z, from.x, from.y, from.z))) {
             RayTraceResult hit = world.rayTraceBlocks(Ships.transform(ship.getWorldToShip(), from), Ships.transform(ship.getWorldToShip(), to), true, true, false);
-            if (hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK) highest = Math.max(highest, Ships.transform(ship.getShipToWorld(), hit.hitVec).y);
+            if (hit == null || hit.typeOfHit != RayTraceResult.Type.BLOCK) continue;
+            double height = Ships.transform(ship.getShipToWorld(), hit.hitVec).y;
+            if (highest == null || height > highest.height) highest = new RainHit(hit.getBlockPos(), height);
         }
-        return highest <= ground.getY() ? ground : new BlockPos(ground.getX(), MathHelper.floor(Math.nextDown(highest)) + 1, ground.getZ());
+        return highest;
     }
 }

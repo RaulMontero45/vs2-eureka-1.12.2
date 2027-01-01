@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.network.play.client.CPacketVehicleMove;
+import net.minecraft.entity.MoverType;
 import net.minecraft.entity.Entity;
 import io.github.raulmontero45.vs2port.VS2Config;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -73,5 +76,21 @@ public abstract class NetHandlerPlayServerMixin {
         Ship ship = Ships.owning(player.world, pos);
         if (ship == null) return distance;
         return Ships.transform(ship.getShipToWorld(), new Vec3d(pos).add(0.5, 0.5, 0.5)).squareDistanceTo(player.posX, player.posY + 1.5, player.posZ);
+    }
+
+    // The same for who rides a horse or a boat there. From VS2's MixinServerGamePacketListenerImpl
+
+    @WrapOperation(method = "processVehicleMove", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/WorldServer;checkBlockCollision(Lnet/minecraft/util/math/AxisAlignedBB;)Z"))
+    private boolean vs2port$rideOnShips(WorldServer world, AxisAlignedBB box, Operation<Boolean> original) {
+        return original.call(world, box) || Ships.touching(world, box).iterator().hasNext();
+    }
+
+    @WrapOperation(method = "processVehicleMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;move(Lnet/minecraft/entity/MoverType;DDD)V"))
+    private void vs2port$trustRidersNearShips(Entity vehicle, MoverType type, double x, double y, double z, Operation<Void> original, @Local(argsOnly = true) CPacketVehicleMove packet) {
+        original.call(vehicle, type, x, y, z);
+        Vec3d at = new Vec3d(packet.getX(), packet.getY(), packet.getZ());
+        // Only for the difference that a moving ship makes
+        if (!VS2Config.enableMovementChecks && at.squareDistanceTo(vehicle.posX, vehicle.posY, vehicle.posZ) < 100 && ShipCollision.isNear(vehicle)) vehicle.setPosition(at.x, at.y, at.z);
     }
 }

@@ -7,6 +7,8 @@ import io.github.raulmontero45.eurekaport.FuelTest;
 import io.github.raulmontero45.eurekaport.MobTest;
 import io.github.raulmontero45.eurekaport.AddonTest;
 import io.github.raulmontero45.eurekaport.AnimalsTest;
+import io.github.raulmontero45.eurekaport.SafetyTest;
+import io.github.raulmontero45.eurekaport.LongTest;
 import io.github.raulmontero45.eurekaport.MachinesTest;
 import io.github.raulmontero45.eurekaport.ShipLifeTest;
 import io.github.raulmontero45.eurekaport.VillageTest;
@@ -62,6 +64,8 @@ public final class EurekaClient {
         AutoTest.MORE.add(VillageTest::new);
         AutoTest.MORE.add(MachinesTest::new);
         AutoTest.MORE.add(AnimalsTest::new);
+        AutoTest.MORE.add(SafetyTest::new);
+        if (Integer.getInteger("vs2port.autotest.long") != null) AutoTest.MORE.add(LongTest::new);
         if (AutoTest.ON) AddonTest.register();
     }
 

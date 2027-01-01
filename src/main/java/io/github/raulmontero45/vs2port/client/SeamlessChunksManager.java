@@ -125,6 +125,7 @@ public final class SeamlessChunksManager {
         for (Packet<?> packet; (packet = DEFERRED_DISPATCH.poll()) != null; ) ((Packet<INetHandlerPlayClient>) packet).processPacket(connection);
     }
 
+    /** Also when the player changes the dimension, because then the message to go on never arrives. */
     static void cleanup() {
         STALLED_CHUNKS.clear();
         QUEUED_UPDATES.clear();

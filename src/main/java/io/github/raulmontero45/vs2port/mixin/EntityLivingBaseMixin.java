@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import net.minecraft.util.math.MathHelper;
+import io.github.raulmontero45.vs2port.CoreManager;
 import org.valkyrienskies.core.api.ships.Ship;
 import io.github.raulmontero45.vs2port.ship.Ships;
 import io.github.raulmontero45.vs2port.ship.ShipRider;
@@ -64,23 +66,25 @@ public abstract class EntityLivingBaseMixin {
     /** Who leaves the seat stays there. The game would look for solid ground nearby, and doesn't know the ship. */
     @Inject(method = "dismountEntity", at = @At("HEAD"), cancellable = true)
     private void vs2port$leaveSeat(Entity vehicle, CallbackInfo ci) {
-        if (ShipyardEntities.isThere(vehicle)) {
-            Vec3d at = new Vec3d(vehicle.posX, vehicle.posY + vehicle.height, vehicle.posZ);
-            Ship ship = Ships.owning(vehicle.world, vehicle.getPosition());
-            if (ship != null) {
-                // Where it will be in two ticks, and from there on the ship carries them. From VS2's MixinServerPlayer
-                Vec3d before = Ships.transform(ship.getPrevTickTransform().getShipToWorld(), at);
-                Vec3d now = Ships.transform(ship.getShipToWorld(), at);
-                at = now.add(now.subtract(before).scale(2));
-                ((ShipRider) this).vs2port$setShip(ship.getId());
-                ((ShipRider) this).vs2port$setTicksSinceTouch(0);
-            }
-            ((EntityLivingBase) (Object) this).setPositionAndUpdate(at.x, at.y, at.z);
-            ci.cancel();
-            return;
+        boolean there = ShipyardEntities.isThere(vehicle);
+        if (!there && !(vehicle instanceof ShipSeat)) return;
+        EntityLivingBase self = (EntityLivingBase) (Object) this;
+        Ship ship = there ? Ships.owning(vehicle.world, vehicle.getPosition()) : ((ShipSeat) vehicle).getShip();
+        Vec3d at = new Vec3d(vehicle.posX, vehicle.posY + (there ? vehicle.height : 0.05), vehicle.posZ);
+        if (ship != null) {
+            // Where it will be in two ticks, and from there on the ship carries them. From VS2's MixinServerPlayer
+            Vec3d onShip = there ? at : Ships.transform(ship.getWorldToShip(), at);
+            Vec3d before = Ships.transform(ship.getPrevTickTransform().getShipToWorld(), onShip);
+            Vec3d now = Ships.transform(ship.getShipToWorld(), onShip);
+            at = now.add(now.subtract(before).scale(2));
+            ((ShipRider) this).vs2port$setShip(ship.getId());
+            ((ShipRider) this).vs2port$setTicksSinceTouch(0);
+        } else if (there) {
+            // The ship is gone, so stay where it was. The vehicle may have put its rider far away already
+            at = ShipyardEntities.isThere(self) ? new Vec3d(self.prevPosX, self.prevPosY, self.prevPosZ) : self.getPositionVector();
+            if (CoreManager.isShipyard(MathHelper.floor(at.x) >> 4, MathHelper.floor(at.z) >> 4)) at = new Vec3d(self.world.getSpawnPoint()).add(0.5, 0, 0.5);
         }
-        if (!(vehicle instanceof ShipSeat)) return;
-        ((Entity) (Object) this).setPositionAndUpdate(vehicle.posX, vehicle.posY + 0.05, vehicle.posZ);
+        self.setPositionAndUpdate(at.x, at.y, at.z);
         ci.cancel();
     }
 

@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.client;
 
+import net.minecraft.util.math.Vec3d;
 import io.github.raulmontero45.vs2port.api.ShipDrawListener;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.CoreManager;
@@ -205,6 +206,10 @@ public final class ShipRenderer {
             forEachChunk(ship, parts -> {
                 for (Section section : parts) if (section.layers[layer.ordinal()] != null) sections.add(section);
             });
+            // The farthest first, because glass and water hide what is drawn after them
+            if (layer == BlockRenderLayer.TRANSLUCENT) {
+                sections.sort(java.util.Comparator.comparingDouble(section -> -Ships.transform(Ships.shipToWorld(ship), new Vec3d(section.origin).add(8, 8, 8)).squareDistanceTo(camX, camY, camZ)));
+            }
             // An addon's drawing expects the usual state
             boolean heard = !ShipApi.drawListeners().isEmpty();
             if (heard && started) disableArrays();
@@ -252,9 +257,11 @@ public final class ShipRenderer {
         for (ClientShip ship : visible) {
             forEachChunk(ship, parts -> {
                 Chunk chunk = world.getChunk(parts[0].origin);
-                for (TileEntity tile : new ArrayList<>(chunk.getTileEntityMap().values())) {
+                if (!chunk.getTileEntityMap().isEmpty()) for (TileEntity tile : new ArrayList<>(chunk.getTileEntityMap().values())) {
                     if (tile.isInvalid() || !tile.shouldRenderInPass(pass) || dispatcher.getRenderer(tile) == null) continue;
                     BlockPos pos = tile.getPos();
+                    Vec3d at = Ships.transform(Ships.shipToWorld(ship), new Vec3d(pos).add(0.5, 0.5, 0.5));
+                    if (at.squareDistanceTo(camX, camY, camZ) > tile.getMaxRenderDistanceSquared()) continue;
                     if (pass == 0) GlStateManager.disableBlend(); else GlStateManager.enableBlend();
                     GlStateManager.enableCull();
                     RenderHelper.enableStandardItemLighting();
@@ -272,9 +279,11 @@ public final class ShipRenderer {
                     }
                     GlStateManager.popMatrix();
                 }
-                for (ClassInheritanceMultiMap<Entity> list : chunk.getEntityLists()) for (Entity entity : new ArrayList<>(list)) {
+                for (ClassInheritanceMultiMap<Entity> list : chunk.getEntityLists()) if (!list.isEmpty()) for (Entity entity : new ArrayList<>(list)) {
                     if (entity.isDead || !entity.shouldRenderInPass(pass)) continue;
                     BlockPos pos = new BlockPos(entity);
+                    Vec3d at = Ships.transform(Ships.shipToWorld(ship), entity.getPositionVector());
+                    if (!entity.isInRangeToRenderDist(at.squareDistanceTo(camX, camY, camZ))) continue;
                     if (pass == 0) GlStateManager.disableBlend(); else GlStateManager.enableBlend();
                     RenderHelper.enableStandardItemLighting();
                     GlStateManager.pushMatrix();
@@ -282,10 +291,12 @@ public final class ShipRenderer {
                     int light = entity.getBrightnessForRender();
                     OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
                     GlStateManager.color(1, 1, 1, 1);
+                    ShipDraw.setTurned(ship.getRenderTransform().getShipToWorldRotation());
                     // Unlike item frames, minecarts move
                     mc.getRenderManager().renderEntity(entity, between(entity.lastTickPosX, entity.posX, partialTicks) - pos.getX(),
                         between(entity.lastTickPosY, entity.posY, partialTicks) - pos.getY(), between(entity.lastTickPosZ, entity.posZ, partialTicks) - pos.getZ(),
                         (float) between(entity.prevRotationYaw, entity.rotationYaw, partialTicks), partialTicks, false);
+                    ShipDraw.setTurned(null);
                     GlStateManager.popMatrix();
                 }
             });

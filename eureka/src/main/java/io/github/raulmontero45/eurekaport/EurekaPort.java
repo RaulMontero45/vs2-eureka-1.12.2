@@ -1,5 +1,8 @@
 package io.github.raulmontero45.eurekaport;
 
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraft.world.World;
+import net.minecraft.util.math.RayTraceResult;
 import io.github.raulmontero45.eurekaport.client.EurekaClient;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import java.util.ArrayList;
@@ -42,9 +45,9 @@ public class EurekaPort {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        // The weights are Eureka's. It gives balloons and floaters none, so they have VS2's default
+        // The weights are Eureka's. Its balloons count as wool, and floaters have VS2's default
         for (Block helm : HelmBlock.ALL) ShipApi.setBlockWeight(helm, 350, 0.5, 0.3);
-        for (Block balloon : BalloonBlock.ALL) ShipApi.setBlockWeight(balloon, 1000, 0.5, 0.3);
+        for (Block balloon : BalloonBlock.ALL) ShipApi.setBlockWeight(balloon, 500, 0.6, 0.5);
         ShipApi.setBlockWeight(FloaterBlock.INSTANCE, 1000, 0.5, 0.3);
         ShipApi.setBlockWeight(EngineBlock.INSTANCE, 3200, 0.5, 0.3);
         ShipApi.setBlockWeight(AnchorBlock.INSTANCE, 8840, 0.5, 0.3);
@@ -75,5 +78,14 @@ public class EurekaPort {
             // For the recipes that dye any balloon
             if (block instanceof BalloonBlock) OreDictionary.registerOre("eurekaBalloon", item);
         }
+    }
+
+    /** Eureka's onProjectileHit. The game itself only tells blocks about arrows. */
+    @SubscribeEvent
+    public void onHit(ProjectileImpactEvent event) {
+        RayTraceResult hit = event.getRayTraceResult();
+        World world = event.getEntity().world;
+        if (world.isRemote || hit == null || hit.typeOfHit != RayTraceResult.Type.BLOCK) return;
+        if (world.getBlockState(hit.getBlockPos()).getBlock() instanceof BalloonBlock balloon) balloon.pop(world, hit.getBlockPos());
     }
 }

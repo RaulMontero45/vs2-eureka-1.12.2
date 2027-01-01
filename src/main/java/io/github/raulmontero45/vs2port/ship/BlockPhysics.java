@@ -1,5 +1,9 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import net.minecraftforge.fluids.BlockFluidFinite;
+import net.minecraftforge.fluids.BlockFluidBase;
+import net.minecraftforge.fluids.IFluidBlock;
+import net.minecraftforge.fluids.Fluid;
 import io.github.raulmontero45.vs2port.VS2Config;
 import io.github.raulmontero45.vs2port.api.BlockStateRegistry;
 import java.nio.file.Path;
@@ -84,7 +88,11 @@ public final class BlockPhysics {
                 if (state.getMaterial().isLiquid()) {
                     boolean lava = state.getMaterial() == Material.LAVA;
                     int top = liquidTop(state);
-                    states.put(state, distinct.computeIfAbsent(List.of(lava, top), key -> liquid(lava, top)));
+                    Fluid fluid = lava || !(block instanceof IFluidBlock own) ? null : own.getFluid();
+                    int density = lava ? 10000 : fluid == null ? 1000 : fluid.getDensity();
+                    // Nothing floats in a gas
+                    if (density <= 0) continue;
+                    states.put(state, distinct.computeIfAbsent(List.of(lava, top, density), key -> liquid(lava, top, density)));
                     masses.put(state, weight.mass());
                 } else {
                     List<AABBic> boxes = weight.noCollision() ? List.of() : boxes(state);
@@ -145,13 +153,19 @@ public final class BlockPhysics {
             .friction(weight.friction()).elasticity(weight.elasticity()).hardness(1.0).build(), null);
     }
 
-    private VsiBlockState liquid(boolean lava, int top) {
+    private VsiBlockState liquid(boolean lava, int top, int density) {
         return new VsiBlockState(null, core.newLiquidStateBuilder().boxShape(new AABBi(0, 0, 0, 15, top, 15))
-            .density(lava ? 10000 : 1000).dragCoefficient(lava ? 1.0 : 0.3).velocity(new Vector3d()).build());
+            .density(density).dragCoefficient(lava ? 1.0 : 0.3).velocity(new Vector3d()).build());
     }
 
     /** Height of the liquid's top layer, from 0 to 15. */
     private static int liquidTop(IBlockState state) {
+        if (state.getBlock() instanceof BlockFluidBase) {
+            int level = state.getValue(BlockFluidBase.LEVEL);
+            // One kind counts down from full, the other counts up
+            int eighths = state.getBlock() instanceof BlockFluidFinite ? level + 1 : 8 - level;
+            return level == 0 && !(state.getBlock() instanceof BlockFluidFinite) ? 15 : Math.max(0, Math.min(15, Math.round(eighths * 16 / 9f) - 1));
+        }
         if (!(state.getBlock() instanceof BlockLiquid)) return 15;
         int level = state.getValue(BlockLiquid.LEVEL);
         return level == 0 || level >= 8 ? 15 : Math.max(0, Math.round((8 - level) * 16 / 9f) - 1);

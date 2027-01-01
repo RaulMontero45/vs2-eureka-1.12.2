@@ -146,6 +146,9 @@ public final class EurekaConfig {
     @Config.Comment("Weight of ballast when highest redstone power")
     public static double ballastNoWeight = 1000.0;
 
+    @Config.Comment("More blocks that the helm never makes part of a ship, such as minecraft:stone. In Eureka, this is the tag assemble_blacklist")
+    public static String[] assembleBlacklist = {};
+
     @Config.Comment("Whether or not disassembly is permitted")
     public static boolean allowDisassembly = true;
 

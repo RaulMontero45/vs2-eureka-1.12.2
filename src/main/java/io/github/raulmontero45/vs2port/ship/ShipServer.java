@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.CoreManager;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.api.ships.DragController;
 import org.joml.Vector3dc;
@@ -74,6 +75,8 @@ public final class ShipServer {
     private final Set<String> dimensions = new HashSet<>();
     private final NewShips newShips = new NewShips();
     private final ShipSplitter splitter;
+    private final MoveSaver saver = new MoveSaver();
+    private final ShipCheck check;
     /** Ships whose closed rooms may have changed, and how many ticks to wait until the core knows them. */
     private final Map<Long, Integer> airChanged = new HashMap<>();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
@@ -87,8 +90,14 @@ public final class ShipServer {
         pipeline.setArePhysicsRunning(true);
         ships = pipeline.getShipWorld();
         splitter = new ShipSplitter(ships);
+        check = new ShipCheck(ships);
         if (pipeline.isUsingDummyPhysics()) VS2Port.LOGGER.error("The physics engine did not load, so ships won't move");
     }
+
+    /** Weighs all blocks of a ship again, in case their weights have changed. False if it isn't loaded. */
+    public static boolean remass(WorldServer world, ServerShip ship) { return ShipCheck.weighAgain(CoreManager.ships().ships, world, ship); }
+
+    MoveSaver saver() { return saver; }
 
     public static String dimensionId(World world) { return "minecraft:dimension:" + world.provider.getDimension(); }
 
@@ -173,6 +182,11 @@ public final class ShipServer {
         return players.compute(player.getUniqueID(), (id, known) -> known != null && known.player == player ? known : new ShipPlayer(player));
     }
 
+    /** The core knows players by their id, so it doesn't notice that the old entity still gets the ships' chunks and the new one doesn't. */
+    private void respawned(EntityPlayerMP before, EntityPlayerMP now) {
+        for (WorldTerrain terrain : worlds.values()) terrain.replace(before, now);
+    }
+
     public void playerLeft(EntityPlayerMP player) {
         ships.onDisconnect(wrap(player));
         players.remove(player.getUniqueID());
@@ -181,7 +195,11 @@ public final class ShipServer {
 
     public void tickStart() {
         Set<VsiPlayer> online = new HashSet<>();
-        for (EntityPlayerMP player : server.getPlayerList().getPlayers()) online.add(wrap(player));
+        for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
+            ShipPlayer known = players.get(player.getUniqueID());
+            online.add(wrap(player));
+            if (known != null && known.player != player) respawned(known.player, player);
+        }
         ships.setPlayers(online);
         pipeline.preTickGame();
     }
@@ -243,13 +261,18 @@ public final class ShipServer {
         for (WorldTerrain terrain : worlds.values()) terrain.updateWings(ships);
         pipeline.postTickGame();
         newShips.tick(server.getTickCounter());
+        check.tick(this, worlds);
+        saver.tick();
         for (WorldTerrain terrain : worlds.values()) ShipDragger.carryAll(terrain.world);
     }
 
     NewShips newShips() { return newShips; }
 
     /** Before the last save. */
-    public void stopping() { newShips.finish(); }
+    public void stopping() {
+        newShips.finish();
+        saver.tick();
+    }
 
     public void stop() {
         NewShips.forget();

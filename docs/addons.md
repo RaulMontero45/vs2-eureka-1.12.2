@@ -97,6 +97,7 @@ All of these are in the same [`api` folder](../src/main/java/io/github/raulmonte
 | `PhysicsEntity` | An entity that gets the physics tick by itself |
 | `BlockStateRegistry` | Gives your blocks a shape, friction or bounciness of their own in the physics, or makes them a liquid. Register it with `ShipApi.onRegisterBlockStates` before a world opens |
 | `CopyableBlock` | A block that remembers places or ships, and learns the new ones when it becomes part of a ship or of the ground |
+| `ShipLoadListener` | Hears once what blocks each ship of an opened world has, to check what you saved about it. Register it with `ShipApi.onShipLoaded` |
 | `AssemblyListener` | Hears when blocks become a ship or ground again. Register it with `ShipApi.onAssembly` |
 | `ShipDrawListener` | Hears when a ship is drawn, to draw more. Register it with `ShipApi.onDraw` |
 
@@ -110,3 +111,8 @@ blocks can give a ship engine power, steer it, ask for a height change, or chang
 ballast see. For an engine of your own, extend `EngineTile`, return your `EngineStats` from `getStats`, and don't forget to
 register your block entity. It can have tanks that pipes fill, such as water for a steam engine: return them from `getTanks`, and
 its menu shows the first two. `canBurn` and `onBurnTick` let it need and use what is in them. All of this is tested with pretend addons, not with real ones.
+
+Your own balloons, floaters, ballast, anchors and engines can extend `BalloonBlock`, `FloaterBlock`, `BallastBlock`, `AnchorBlock` and `EngineBlock`. Eureka counts
+them like its own. An engine can change what it does for the ship in `EngineTile.applyPower`, and `EurekaApi.getShipControl` gives you what moves a ship.
+
+An error in your listener is logged, at most once a minute, and doesn't stop the physics or the server.

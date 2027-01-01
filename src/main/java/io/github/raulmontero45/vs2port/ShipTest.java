@@ -210,7 +210,7 @@ final class ShipTest {
     private static Vector3d at(ServerShip ship) { return new Vector3d(ship.getTransform().getPositionInWorld()); }
 
     private static BlockPos home(ServerShip ship) {
-        Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
+        Vector3i home = ShipBuilder.home(ship);
         return new BlockPos(home.x, home.y, home.z);
     }
 

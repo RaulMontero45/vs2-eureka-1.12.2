@@ -44,6 +44,8 @@ public interface ShipRider {
             Ship ship = Ships.owning(entity.world, entity.getRidingEntity().getPosition());
             return ship == null ? null : ship.getId();
         }
+        // A horse on deck takes its rider along
+        if (entity.getRidingEntity() != null) return shipOf(entity.getRidingEntity());
         ShipSpot reported = ((ShipRider) entity).vs2port$getReported();
         return reported != null ? (Long) reported.ship : ((ShipRider) entity).vs2port$getShip();
     }

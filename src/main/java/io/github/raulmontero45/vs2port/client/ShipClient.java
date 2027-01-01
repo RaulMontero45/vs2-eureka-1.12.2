@@ -65,6 +65,8 @@ public final class ShipClient {
         ships = core.newShipWorldClient();
     }
 
+    public static void worldLeft() { SeamlessChunksManager.cleanup(); }
+
     public static void disconnected() {
         VsiClientShipWorld old = ships;
         ships = null;

@@ -175,6 +175,9 @@ public final class VS2Config {
         public int dryShipCommandPerms = 2;
     }
 
+    @Config.Comment("More blocks that never become part of a ship, such as minecraft:obsidian. In VS2, this is the tag assemble_blacklist")
+    public static String[] assembleBlacklist = {};
+
     @Config.Comment("Default mass for blocks that do not have it defined in data or code. Blocks with masses below 100 float in water")
     public static double defaultBlockMass = 1000;
 

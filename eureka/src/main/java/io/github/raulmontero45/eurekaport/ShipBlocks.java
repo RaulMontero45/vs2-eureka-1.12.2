@@ -1,5 +1,6 @@
 package io.github.raulmontero45.eurekaport;
 
+import io.github.raulmontero45.vs2port.BlockNames;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -47,7 +48,8 @@ final class ShipBlocks {
     }
 
     private static boolean belongs(IBlockState state) {
-        if (state.getMaterial() == Material.AIR || state.getMaterial().isLiquid() || GROUND.contains(state.getBlock())) return false;
+        if (state.getMaterial() == Material.AIR || state.getMaterial().isLiquid() || GROUND.contains(state.getBlock())
+            || BlockNames.has(EurekaConfig.assembleBlacklist, state.getBlock())) return false;
         // Polished stone was put there by someone
         return state.getBlock() != Blocks.STONE || POLISHED.contains(state.getValue(BlockStone.VARIANT));
     }

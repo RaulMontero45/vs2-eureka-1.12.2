@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.api;
 
+import io.github.raulmontero45.vs2port.Guard;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -58,7 +59,9 @@ public final class ShipPhysics {
     private void physTick(VsiPhysLevel level) {
         for (Push push = pushes.poll(); push != null; push = pushes.poll()) {
             PhysShip ship = level.getShipById(push.ship);
-            if (ship != null) push.what.accept(ship);
+            if (ship == null) continue;
+            Push now = push;
+            Guard.run(now.what, () -> now.what.accept(ship));
         }
         List<Runnable> then = new ArrayList<>();
         for (int i = added.size(); i > 0; i--) {
@@ -74,9 +77,12 @@ public final class ShipPhysics {
                 continue;
             }
             int id = level.addJoint(one.joint);
-            if (one.then != null) then.add(() -> one.then.accept(id));
+            if (one.then != null) then.add(() -> Guard.run(one.then, () -> one.then.accept(id)));
         }
-        for (Consumer<VsiPhysLevel> change = changes.poll(); change != null; change = changes.poll()) change.accept(level);
+        for (Consumer<VsiPhysLevel> change = changes.poll(); change != null; change = changes.poll()) {
+            Consumer<VsiPhysLevel> now = change;
+            Guard.run(now, () -> now.accept(level));
+        }
         joints = Map.copyOf(level.getAllJoints());
         byShip = Map.copyOf(level.getJointsByShipIds());
         // Only now, so that they find their joint

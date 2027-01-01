@@ -17,6 +17,9 @@ public final class ShipRayTracer {
      * Returns the nearer of the hit in the world and the nearest hit on a ship. For a ship, the block position is where the
      * ship keeps that block, but the exact point is where it appears in the world, so that distances stay right.
      */
+    /** A ship that is looked through, such as the one someone steers from behind. Only for the thread that sets it. */
+    public static final ThreadLocal<Long> IGNORED = new ThreadLocal<>();
+
     public static RayTraceResult nearest(World world, Vec3d from, Vec3d to, boolean liquids, boolean skipSoft, boolean returnMiss, RayTraceResult hit) {
         if (from == null || to == null || Double.isNaN(from.x + from.y + from.z + to.x + to.y + to.z)) return hit;
         // This is one of the searches below, or something that belongs to a ship already
@@ -24,6 +27,7 @@ public final class ShipRayTracer {
         double best = hit != null && hit.typeOfHit == RayTraceResult.Type.BLOCK ? hit.hitVec.squareDistanceTo(from) : Double.MAX_VALUE;
         // The shorter constructor with two Vec3d is missing on dedicated servers
         for (Ship ship : Ships.touching(world, new AxisAlignedBB(from.x, from.y, from.z, to.x, to.y, to.z))) {
+            if (Long.valueOf(ship.getId()).equals(IGNORED.get())) continue;
             RayTraceResult onShip = world.rayTraceBlocks(Ships.transform(Ships.worldToShip(ship), from),
                 Ships.transform(Ships.worldToShip(ship), to), liquids, skipSoft, false);
             if (onShip == null || onShip.typeOfHit != RayTraceResult.Type.BLOCK) continue;

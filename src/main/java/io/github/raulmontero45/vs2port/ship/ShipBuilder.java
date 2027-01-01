@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.VS2Config;
+import io.github.raulmontero45.vs2port.BlockNames;
+import io.github.raulmontero45.vs2port.Guard;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.AssemblyListener;
@@ -47,6 +50,8 @@ public final class ShipBuilder {
     public static final int MAX_SIDE = 64;
     /** For chosen blocks. The place where a ship's blocks are kept is much larger. */
     public static final int MAX_LENGTH = 512;
+    private static final int HALF_REGION = 256;
+    private static final int HALF_CHUNK = 8;
 
     /** The world whose blocks are being moved right now. */
     private static World moving;
@@ -94,7 +99,7 @@ public final class ShipBuilder {
             else if (source != owner && (source == null || owner == null)) throw new IllegalArgumentException("Cannot assemble between ship and world!");
             else if (source != owner && source.getId() != owner.getId()) throw new IllegalArgumentException("Cannot assemble something between two ships!");
             first = false;
-            if (world.isAirBlock(pos) || NEVER.contains(world.getBlockState(pos).getBlock())) continue;
+            if (world.isAirBlock(pos) || NEVER.contains(world.getBlockState(pos).getBlock()) || BlockNames.has(VS2Config.assembleBlacklist, world.getBlockState(pos).getBlock())) continue;
             unique.add(pos.toImmutable());
             min = min == null ? pos : new BlockPos(Math.min(min.getX(), pos.getX()), Math.min(min.getY(), pos.getY()), Math.min(min.getZ(), pos.getZ()));
             max = max == null ? pos : new BlockPos(Math.max(max.getX(), pos.getX()), Math.max(max.getY(), pos.getY()), Math.max(max.getZ(), pos.getZ()));
@@ -113,7 +118,7 @@ public final class ShipBuilder {
         if (source != null) source.getShipToWorld().transformPosition(start);
         ServerShip ship = ships.createNewShipAtBlock(new Vector3i((int) Math.floor(start.x), (int) Math.floor(start.y), (int) Math.floor(start.z)),
             false, newScale, ShipServer.dimensionId(world));
-        Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
+        Vector3i home = home(ship);
         BlockPos offset = new BlockPos(home.x, home.y, home.z).subtract(middle);
         List<BlockPos> targets = new ArrayList<>();
         for (BlockPos pos : blocks) targets.add(pos.add(offset));
@@ -121,7 +126,15 @@ public final class ShipBuilder {
         CoreManager.ships().newShips().pauseUpdates(world, blocks, targets);
         // Hold it until it is complete and in its place, like VS2
         ship.setStatic(true);
-        Runnable moved = move(world, blocks, targets, Rotation.NONE, source, ship);
+        clear(world, targets);
+        Runnable moved;
+        try {
+            moved = move(world, blocks, targets, Rotation.NONE, source, ship);
+        } catch (RuntimeException e) {
+            // Everything is where it was, so there is no ship
+            CoreManager.ships().delete(ship);
+            throw e;
+        }
         // The core places a ship by its center of mass, which only now is known. Without this, the ship would jump to its light side
         Vector3d center = new Vector3d(ship.getInertiaData().getCenterOfMass());
         if (center.isFinite()) {
@@ -142,8 +155,9 @@ public final class ShipBuilder {
         Vector3d place = on == null ? new Vector3d(center) : on.getShipToWorld().transformPosition(new Vector3d(center));
         ServerShip ship = ships.createNewShipAtBlock(new Vector3i((int) Math.floor(place.x), (int) Math.floor(place.y), (int) Math.floor(place.z)), false, 1, ShipServer.dimensionId(world));
         NewShips.markRecentlySpawned(world, ship.getId());
-        Vector3i home = ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i());
+        Vector3i home = home(ship);
         BlockPos pos = new BlockPos(home.x, home.y, home.z);
+        clear(world, List.of(pos));
         // Jolt keeps a ship still for good if it had no blocks at first
         ship.setStatic(true);
         world.setBlockState(pos, block);
@@ -155,6 +169,15 @@ public final class ShipBuilder {
                 new Vector3d(1), new Vector3d(ship.getInertiaData().getCenterOfMass()))));
         ship.setStatic(false);
         return pos;
+    }
+
+    /**
+     * Where the middle of a new ship goes. The middle of its place is exactly where four of the game's region files meet, and every ship would
+     * need all four. Half a region further, one file is enough for a ship of up to 512 blocks. The same for chunks: a small ship only needs
+     * one when it is in the middle of it, and the game does much for every chunk, such as looking for places for mobs.
+     */
+    public static Vector3i home(ServerShip ship) {
+        return ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i()).add(HALF_REGION + HALF_CHUNK, 0, HALF_REGION + HALF_CHUNK);
     }
 
     private static void checkSize(BlockPos size, int most) {
@@ -209,9 +232,17 @@ public final class ShipBuilder {
         AABBdc box = ship.getWorldAABB();
         AxisAlignedBB around = new AxisAlignedBB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()).grow(2);
         // Hold it, because without blocks it weighs nothing
+        boolean wasStatic = ship.isStatic();
         ship.setStatic(true);
         server.newShips().land(world, blocks, ship, around);
-        Runnable moved = move(world, blocks, targets, turn, ship, null);
+        Runnable moved;
+        try {
+            moved = move(world, blocks, targets, turn, ship, null);
+        } catch (RuntimeException e) {
+            server.newShips().stay(ship);
+            ship.setStatic(wasStatic);
+            throw e;
+        }
         // The core removes the empty ship by itself, so tell the players about the new blocks before it can
         Set<ChunkPos> chunks = new LinkedHashSet<>();
         for (BlockPos to : targets) chunks.add(new ChunkPos(to));
@@ -231,6 +262,8 @@ public final class ShipBuilder {
     public static void delete(ShipServer server, WorldServer world, ServerShip ship, boolean deleteBlocks, boolean dropBlocks) {
         AABBic box = ship.getShipAABB();
         server.getSplitter().setEnabled(ship.getId(), false);
+        // Nobody can reach them there anymore, and who rides them would end up there too
+        ShipyardEntities.leaveAll(world, ship);
         if (deleteBlocks && box != null) {
             for (BlockPos pos : BlockPos.getAllInBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
                 if (world.isAirBlock(pos)) continue;
@@ -271,14 +304,30 @@ public final class ShipBuilder {
         long fromId = from == null ? -1 : from.getId();
         Map<String, NBTTagCompound> shared = new HashMap<>();
         for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.beforeCopy(world, min, max, centers.before(), from, new LinkedHashSet<>(blocks), shared);
-        Map<BlockPos, NBTTagCompound> copied = new HashMap<>();
+        // All that other mods can refuse comes first, while nothing has moved yet
+        List<NBTTagCompound> contents = new ArrayList<>();
+        List<TileEntity> copies = new ArrayList<>();
         for (int i = 0; i < blocks.size(); i++) {
-            if (!(states.get(i).getBlock() instanceof CopyableBlock block)) continue;
-            NBTTagCompound tag = block.onCopy(world, blocks.get(i), states.get(i), world.getTileEntity(blocks.get(i)), from == null ? List.of() : List.of(from), Map.of(fromId, centers.before()));
-            if (tag != null) copied.put(blocks.get(i), tag);
+            BlockPos old = blocks.get(i);
+            try {
+                TileEntity tile = world.getTileEntity(old);
+                boolean copyable = states.get(i).getBlock() instanceof CopyableBlock;
+                NBTTagCompound data = null;
+                if (copyable) {
+                    data = ((CopyableBlock) states.get(i).getBlock()).onCopy(world, old, states.get(i), tile, from == null ? List.of() : List.of(from), Map.of(fromId, centers.before()));
+                }
+                if (data == null && tile != null) data = tile.writeToNBT(new NBTTagCompound());
+                if (data != null && tile != null) setPlace(data, targets.get(i));
+                TileEntity copy = tile == null || copyable ? null : TileEntity.create(world, data);
+                if (tile != null && !copyable && copy == null) throw new IllegalStateException("The game could not make the block's contents again");
+                contents.add(data);
+                copies.add(copy);
+            } catch (RuntimeException | LinkageError e) {
+                throw refusal(old, states.get(i), e);
+            }
         }
         for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.beforePaste(world, from, to, centers, shared);
-
+        List<IBlockState> before = new ArrayList<>();
         boolean capturing = world.captureBlockSnapshots;
         boolean restoring = world.restoringBlockSnapshots;
         // These two stop blocks from reacting to being moved: a torch would check its wall, a shulker box would drop itself
@@ -289,47 +338,100 @@ public final class ShipBuilder {
         try {
             // Copy everything before removing anything, so that nothing loses what it is attached to halfway
             for (int i = 0; i < blocks.size(); i++) {
-                BlockPos old = blocks.get(i);
                 BlockPos now = targets.get(i);
-                IBlockState state = states.get(i).withRotation(turn);
-                world.getChunk(now).setBlockState(now, state);
-                TileEntity tile = world.getTileEntity(old);
-                NBTTagCompound data = copied.get(old);
-                if (data == null && tile != null) data = tile.writeToNBT(new NBTTagCompound());
-                if (state.getBlock() instanceof CopyableBlock block) {
-                    block.onPaste(world, now, state, Map.of(fromId, to == null ? -1L : to.getId()), Map.of(fromId, centers), data);
+                try {
+                    boolean hasTile = world.getTileEntity(blocks.get(i)) != null;
+                    IBlockState state = states.get(i).withRotation(turn);
+                    before.add(world.getBlockState(now));
+                    world.getChunk(now).setBlockState(now, state);
+                    TileEntity copy = copies.get(i);
+                    if (state.getBlock() instanceof CopyableBlock block) {
+                        block.onPaste(world, now, state, Map.of(fromId, to == null ? -1L : to.getId()), Map.of(fromId, centers), contents.get(i));
+                        if (hasTile && contents.get(i) != null) {
+                            setPlace(contents.get(i), now);
+                            copy = TileEntity.create(world, contents.get(i));
+                        }
+                    }
+                    if (copy == null) continue;
+                    copy.rotate(turn);
+                    world.setTileEntity(now, copy);
+                } catch (RuntimeException | LinkageError e) {
+                    for (int k = 0; k < before.size(); k++) replace(world, targets.get(k), before.get(k));
+                    throw refusal(blocks.get(i), states.get(i), e);
                 }
-                if (tile == null) continue;
-                data.setInteger("x", now.getX());
-                data.setInteger("y", now.getY());
-                data.setInteger("z", now.getZ());
-                // Without its contents, the old chest has nothing to spill
-                world.removeTileEntity(old);
-                TileEntity copy = TileEntity.create(world, data);
-                if (copy == null) continue;
-                copy.rotate(turn);
-                world.setTileEntity(now, copy);
             }
-            for (BlockPos old : blocks) world.getChunk(old).setBlockState(old, Blocks.AIR.getDefaultState());
+            // From here on it has happened, and no error may stop it halfway. Without its contents, an old chest has nothing to spill
+            for (BlockPos old : blocks) if (world.getTileEntity(old) != null) world.removeTileEntity(old);
+            for (BlockPos old : blocks) replace(world, old, Blocks.AIR.getDefaultState());
         } finally {
             moving = null;
             world.captureBlockSnapshots = capturing;
             world.restoringBlockSnapshots = restoring;
         }
+        CoreManager.ships().saver().moved(world, blocks, targets);
         ShipLight.update(world, blocks, targets);
         for (int i = 0; i < blocks.size(); i++) {
             BlockPos old = blocks.get(i);
             world.notifyBlockUpdate(old, states.get(i), Blocks.AIR.getDefaultState(), 3);
-            world.notifyNeighborsRespectDebug(old, Blocks.AIR, true);
+            Guard.run(states.get(i).getBlock(), () -> world.notifyNeighborsRespectDebug(old, Blocks.AIR, true));
         }
         for (BlockPos now : targets) {
             IBlockState state = world.getBlockState(now);
             world.notifyBlockUpdate(now, Blocks.AIR.getDefaultState(), state, 3);
-            world.notifyNeighborsRespectDebug(now, state.getBlock(), true);
+            Guard.run(state.getBlock(), () -> world.notifyNeighborsRespectDebug(now, state.getBlock(), true));
         }
         VS2Port.LOGGER.info("Moved {} blocks in {} ms", blocks.size(), (System.nanoTime() - start) / 1000000);
         return () -> {
-            for (AssemblyListener listener : ShipApi.assemblyListeners()) listener.afterPaste(world, from, to, centers, shared);
+            for (AssemblyListener listener : ShipApi.assemblyListeners()) Guard.run(listener, () -> listener.afterPaste(world, from, to, centers, shared));
         };
+    }
+
+    private static void setPlace(NBTTagCompound data, BlockPos pos) {
+        data.setInteger("x", pos.getX());
+        data.setInteger("y", pos.getY());
+        data.setInteger("z", pos.getZ());
+    }
+
+    private static IllegalArgumentException refusal(BlockPos pos, IBlockState state, Throwable why) {
+        VS2Port.LOGGER.error("{} at {} can't be moved", state, pos, why);
+        return new IllegalArgumentException("The block " + state.getBlock().getLocalizedName() + " at " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " can't be moved, see the log");
+    }
+
+    /** Whatever the old block thinks of it. */
+    private static void replace(WorldServer world, BlockPos pos, IBlockState state) {
+        if (world.getTileEntity(pos) != null) world.removeTileEntity(pos);
+        Chunk chunk = world.getChunk(pos);
+        Guard.run(world.getBlockState(pos).getBlock(), () -> chunk.setBlockState(pos, state));
+        if (world.getBlockState(pos) == state) return;
+        ExtendedBlockStorage storage = chunk.getBlockStorageArray()[pos.getY() >> 4];
+        if (storage == Chunk.NULL_BLOCK_STORAGE) return;
+        IBlockState old = storage.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+        storage.set(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state);
+        chunk.markDirty();
+        CoreManager.blockChanged(world, pos, old, state);
+    }
+
+    /**
+     * Blocks can be left here by a game that was killed after it saved them and before it saved their ship. Nobody can reach those, and the
+     * core would think they were always part of the new ship. It has not read these chunks yet, so it needn't know.
+     */
+    private static void clear(WorldServer world, Collection<BlockPos> targets) {
+        Set<ChunkPos> chunks = new LinkedHashSet<>();
+        for (BlockPos pos : targets) {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) chunks.add(new ChunkPos((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z));
+        }
+        for (ChunkPos pos : chunks) {
+            if (!CoreManager.isShipyard(pos.x, pos.z)) continue;
+            Chunk chunk = world.getChunk(pos.x, pos.z);
+            boolean found = false;
+            for (ExtendedBlockStorage storage : chunk.getBlockStorageArray()) found |= storage != Chunk.NULL_BLOCK_STORAGE && !storage.isEmpty();
+            if (!found) continue;
+            VS2Port.LOGGER.warn("Removing blocks without a ship from chunk {} {}", pos.x, pos.z);
+            for (BlockPos tile : new ArrayList<>(chunk.getTileEntityMap().keySet())) world.removeTileEntity(tile);
+            for (var entities : chunk.getEntityLists()) for (Entity entity : entities) if (!(entity instanceof net.minecraft.entity.player.EntityPlayer)) entity.setDead();
+            java.util.Arrays.fill(chunk.getBlockStorageArray(), Chunk.NULL_BLOCK_STORAGE);
+            chunk.generateSkylightMap();
+            chunk.markDirty();
+        }
     }
 }

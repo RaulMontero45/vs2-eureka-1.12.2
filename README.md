@@ -24,7 +24,7 @@ Valkyrien Skies team, so please don't report its bugs to them.
 
 ## Installing
 
-This is for testing only, so use a new world. Install
+These are betas on the way to 1.0, see [what is left](docs/roadmap-1.0.md). Keep a backup of worlds you care about. Install
 [Cleanroom](https://github.com/CleanroomMC/Cleanroom) (tested with 0.7.21-alpha) and put these in your `mods` folder:
 
 1. This mod, from the [Releases page](https://github.com/RaulMontero45/vs2-eureka-1.12.2/releases). **Don't rename the jar.** Its name starts with `0-` so that it loads before Forgelin.
@@ -123,6 +123,8 @@ there, except for the engine: it takes a furnace and stone slabs, because 1.12.2
 Both mods write their settings to the `config` folder when the game starts: `vs2port.cfg` and `eurekaport.cfg`. They have the
 same names and defaults as in VS2 and Eureka. Change them while the game is closed.
 
+With `assembleBlacklist`, in both files, you choose blocks that never become part of a ship. In the originals that is a tag with the same name.
+
 A ship below the water surface is full of water, also if it has no holes. That is VS2's default too. To keep closed rooms
 dry, set both `enableConnectivity` and `enableClientConnectivity` in `vs2port.cfg` to `true`. A single hole lets the water
 in again. VS2 calls this experimental.
@@ -131,6 +133,11 @@ VS2 can also let ships break apart: when you cut one in two, both parts become s
 Set both `enableConnectivity` and `enableSplitting` to `true` for it.
 
 With `enableConnectivity` and `enablePocketBuoyancy`, closed rooms also lift a ship in water, until they get a hole.
+
+### Retro helms
+
+Eureka comes with a resource pack that brings back its older helm models. Here it is a separate file, `eureka-retro-helms.zip`, on the Releases
+page. Put it in `resourcepacks` and choose it in the game's options.
 
 ### What is different from the originals
 
@@ -164,8 +171,6 @@ Different on purpose:
 
 - Playing together is tested with two people, on a dedicated server and in a world that is opened for others. A server
   needs the same jars in its `mods` folder as the players.
-- The first player who joins an opened world may be sent away with "Can't serialize unregistered packet". Joining again
-  works. This happens in the game's own login, before the ports have anything to do with it.
 - From Eureka, the crimson and warped helms and the balloon recipe with phantom membranes are missing, because 1.12.2
   doesn't have those materials.
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.

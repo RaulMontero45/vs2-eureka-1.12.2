@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.api;
 
+import java.util.Map;
+import io.github.raulmontero45.vs2port.Guard;
 import io.github.raulmontero45.vs2port.ship.ShipyardEntities;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.ship.BlockPhysics;
@@ -42,6 +44,7 @@ public final class ShipApi {
     }
 
     private static final List<SplitListener> SPLIT_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<ShipLoadListener> LOAD_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<AssemblyListener> ASSEMBLY_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<ShipDrawListener> DRAW_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<BlockListener> BLOCK_LISTENERS = new CopyOnWriteArrayList<>();
@@ -142,12 +145,18 @@ public final class ShipApi {
     /** Hears when a part broke off a ship and became its own. Game thread of the server. */
     public static void onSplit(SplitListener listener) { SPLIT_LISTENERS.add(listener); }
 
+    /**
+     * Hears once about every ship of an opened world, when its blocks are there. For counting them again, because after a crash, or if your
+     * mod was gone for a while, they can be others than what you have saved. Game thread of the server.
+     */
+    public static void onShipLoaded(ShipLoadListener listener) { LOAD_LISTENERS.add(listener); }
+
     /** Only call this on the client. */
     public static void onDraw(ShipDrawListener listener) { DRAW_LISTENERS.add(listener); }
 
     /** Runs 60 times a second on the physics thread, for pushing ships. It must not touch the world. */
     public static void onPhysicsTick(Consumer<PhysLevel> listener) {
-        CoreManager.core().getPhysTickEvent().on((Consumer<PhysTickEvent>) event -> listener.accept(event.getWorld()));
+        CoreManager.core().getPhysTickEvent().on((Consumer<PhysTickEvent>) event -> Guard.run(listener, () -> listener.accept(event.getWorld())));
     }
 
     /**
@@ -186,13 +195,18 @@ public final class ShipApi {
 
     /** For this mod only. */
     public static void shipSplit(World world, Ship ship, Ship newShip, Collection<BlockPos> blocks) {
-        for (SplitListener listener : SPLIT_LISTENERS) listener.split(world, ship, newShip, blocks);
+        for (SplitListener listener : SPLIT_LISTENERS) Guard.run(listener, () -> listener.split(world, ship, newShip, blocks));
     }
 
     /** For this mod only. */
     public static void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
         if (BLOCK_LISTENERS.isEmpty()) return;
         Ship ship = shipAt(world, pos);
-        if (ship != null) for (BlockListener listener : BLOCK_LISTENERS) listener.changed(world, ship, pos, before, after);
+        if (ship != null) for (BlockListener listener : BLOCK_LISTENERS) Guard.run(listener, () -> listener.changed(world, ship, pos, before, after));
+    }
+
+    /** For this mod only. */
+    public static void shipLoaded(World world, Ship ship, Map<IBlockState, Integer> blocks) {
+        for (ShipLoadListener listener : LOAD_LISTENERS) Guard.run(listener, () -> listener.loaded(world, ship, blocks));
     }
 }

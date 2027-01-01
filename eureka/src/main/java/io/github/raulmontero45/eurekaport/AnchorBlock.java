@@ -1,5 +1,6 @@
 package io.github.raulmontero45.eurekaport;
 
+import net.minecraft.entity.player.EntityPlayer;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockHorizontal;
@@ -21,25 +22,28 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 /** Holds the ship in its place while it has a redstone signal. Translated from Eureka's AnchorBlock (Apache-2.0). */
-public final class AnchorBlock extends BlockHorizontal {
+public class AnchorBlock extends BlockHorizontal {
 
     public static final PropertyBool POWERED = PropertyBool.create("powered");
     public static final AnchorBlock INSTANCE = new AnchorBlock();
 
-    private AnchorBlock() {
+    private AnchorBlock() { this("eurekaport", "anchor"); }
+
+    /** For addons with their own kind. Register it yourself. */
+    protected AnchorBlock(String mod, String name) {
         super(Material.IRON);
         setHardness(5);
         // The same strength against explosions as in Eureka, because this game version counts it differently
         setResistance(10);
         setSoundType(SoundType.ANVIL);
         setCreativeTab(EurekaPort.TAB);
-        setRegistryName("eurekaport", "anchor");
-        setTranslationKey("eurekaport.anchor");
+        setRegistryName(mod, name);
+        setTranslationKey(mod + "." + name);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(POWERED, false));
     }
 
-    static int count(IBlockState state) { return state.getBlock() == INSTANCE ? 1 : 0; }
-    static int countActive(IBlockState state) { return state.getBlock() == INSTANCE && state.getValue(POWERED) ? 1 : 0; }
+    static int count(IBlockState state) { return state.getBlock() instanceof AnchorBlock ? 1 : 0; }
+    static int countActive(IBlockState state) { return state.getBlock() instanceof AnchorBlock && state.getValue(POWERED) ? 1 : 0; }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -81,4 +85,7 @@ public final class AnchorBlock extends BlockHorizontal {
     @Override @SuppressWarnings("deprecation") public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override @SuppressWarnings("deprecation") public boolean isFullCube(IBlockState state) { return false; }
     @Override @SuppressWarnings("deprecation") public BlockFaceShape getBlockFaceShape(IBlockAccess world, IBlockState state, BlockPos pos, EnumFacing side) { return BlockFaceShape.UNDEFINED; }
+
+    /** Also by hand, like in Eureka. */
+    @Override public boolean canHarvestBlock(IBlockAccess world, BlockPos pos, EntityPlayer player) { return true; }
 }

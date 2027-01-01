@@ -66,6 +66,18 @@ public final class NewShips {
         pause(world, chunks, ship, around);
     }
 
+    /** Ships whose blocks are in the world already. */
+    List<Long> landing() { return waiting.stream().filter(one -> one.landing != null).map(one -> one.landing.getId()).toList(); }
+
+    /** It could not become blocks after all. */
+    void stay(ServerShip ship) {
+        waiting.removeIf(one -> {
+            if (one.landing == null || one.landing.getId() != ship.getId()) return false;
+            Network.sendChunkUpdates(one.world, one.chunks, true);
+            return true;
+        });
+    }
+
     private void pause(WorldServer world, Set<Long> chunks, ServerShip landing, AxisAlignedBB around) {
         Waiting now = new Waiting(world, chunks.stream().mapToLong(Long::longValue).toArray(), world.getMinecraftServer().getTickCounter(), landing, around);
         waiting.add(now);
@@ -86,6 +98,7 @@ public final class NewShips {
                 // moment later, so its own blocks have to wait. Their games forget those with the ship
                 ShipBuilder.lift(one.world, one.around);
                 remove(one.landing);
+                CoreManager.ships().saver().shipGone(one.world);
                 gone.add(new Gone(one.world, one.chunks, tick + GONE_TICKS));
                 continue;
             }

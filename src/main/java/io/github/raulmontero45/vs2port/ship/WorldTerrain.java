@@ -122,6 +122,15 @@ public final class WorldTerrain {
         for (long key : wanted) hide(x(key), z(key), player);
     }
 
+    void replace(EntityPlayerMP before, EntityPlayerMP now) {
+        for (long key : wanted) {
+            PlayerChunkMapEntry entry = world.getPlayerChunkMap().getEntry(x(key), z(key));
+            if (entry == null || !entry.containsPlayer(before)) continue;
+            hide(x(key), z(key), before);
+            show(x(key), z(key), now);
+        }
+    }
+
     /** What changed since the last call. */
     List<VsiTerrainUpdate> collectUpdates() {
         List<VsiTerrainUpdate> updates = new ArrayList<>();

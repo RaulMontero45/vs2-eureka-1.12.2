@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
+import io.github.raulmontero45.vs2port.Guard;
 import io.github.raulmontero45.vs2port.api.PhysicsEntity;
 import io.github.raulmontero45.vs2port.api.PhysicsTile;
 import io.github.raulmontero45.vs2port.api.ShipApi;
@@ -19,10 +20,10 @@ public final class PhysicsTiles {
 
     static { ShipApi.onPhysicsTick(level -> {
         TILES.forEach((tile, place) -> {
-            if (place.dimension.equals(level.getDimension())) tile.physTick(place.ship == null ? null : level.getShipById(place.ship), level);
+            if (place.dimension.equals(level.getDimension())) Guard.run(tile, () -> tile.physTick(place.ship == null ? null : level.getShipById(place.ship), level));
         });
         ENTITIES.forEach((entity, dimension) -> {
-            if (dimension.equals(level.getDimension())) entity.physTick(level);
+            if (dimension.equals(level.getDimension())) Guard.run(entity, () -> entity.physTick(level));
         });
     }); }
 

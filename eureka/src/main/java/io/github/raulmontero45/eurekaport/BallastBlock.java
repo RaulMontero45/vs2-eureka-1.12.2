@@ -1,5 +1,7 @@
 package io.github.raulmontero45.eurekaport;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRedstoneWire;
 import net.minecraft.block.SoundType;
@@ -11,19 +13,22 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 /** Heavy, and lighter with a redstone signal. Translated from Eureka's BallastBlock (Apache-2.0). */
-public final class BallastBlock extends Block implements EurekaApi.SignalControlled {
+public class BallastBlock extends Block implements EurekaApi.SignalControlled {
 
     private static final PropertyInteger POWER = BlockRedstoneWire.POWER;
     public static final BallastBlock INSTANCE = new BallastBlock();
 
-    private BallastBlock() {
+    private BallastBlock() { this("eurekaport", "ballast"); }
+
+    /** For addons with their own kind. Register it yourself. */
+    protected BallastBlock(String mod, String name) {
         super(Material.ROCK);
         setHardness(1);
         setResistance(10 / 3F);
         setSoundType(SoundType.STONE);
         setCreativeTab(EurekaPort.TAB);
-        setRegistryName("eurekaport", "ballast");
-        setTranslationKey("eurekaport.ballast");
+        setRegistryName(mod, name);
+        setTranslationKey(mod + "." + name);
         setDefaultState(blockState.getBaseState().withProperty(POWER, 0));
     }
 
@@ -45,4 +50,7 @@ public final class BallastBlock extends Block implements EurekaApi.SignalControl
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(POWER); }
     @Override @SuppressWarnings("deprecation") public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(POWER, meta); }
     @Override public int damageDropped(IBlockState state) { return 0; }
+
+    /** Also by hand, like in Eureka. */
+    @Override public boolean canHarvestBlock(IBlockAccess world, BlockPos pos, EntityPlayer player) { return true; }
 }

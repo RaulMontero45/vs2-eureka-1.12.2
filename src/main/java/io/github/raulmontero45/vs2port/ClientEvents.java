@@ -70,7 +70,9 @@ public final class ClientEvents implements GameHooks.Client {
 
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
-        if (event.getWorld().isRemote) ShipRenderer.INSTANCE.clear();
+        if (!event.getWorld().isRemote) return;
+        ShipRenderer.INSTANCE.clear();
+        ShipClient.worldLeft();
     }
 
     @SubscribeEvent

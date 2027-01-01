@@ -232,34 +232,10 @@ public final class VsCommand extends CommandBase {
     private void remass(WorldServer world, ICommandSender sender, String[] args) throws CommandException {
         int count = 0;
         for (ServerShip ship : ships(args[0])) {
-            if (remass(worldOf(ship), ship)) count++;
+            if (ShipServer.remass(worldOf(ship), ship)) count++;
             else sender.sendMessage(new TextComponentTranslation(TEXT + "remass.fail", ship.getSlug()));
         }
         say(sender, "remass.success", count);
-    }
-
-    /** Takes all blocks away from the core and gives them back, in case their weights have changed. */
-    private static boolean remass(WorldServer world, ServerShip ship) {
-        AABBic box = ship.getShipAABB();
-        if (box == null || ships().getLoadedShips().getById(ship.getId()) == null) return false;
-        boolean wasStatic = ship.isStatic();
-        ship.setStatic(true);
-        String dimension = ShipServer.dimensionId(world);
-        BlockPhysics blocks = CoreManager.blocks();
-        BlockPhysics.Info air = blocks.get(Blocks.AIR.getDefaultState());
-        for (int pass = 0; pass < 2; pass++) {
-            for (BlockPos pos : BlockPos.getAllInBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-                IBlockState state = world.getBlockState(pos);
-                BlockPhysics.Info real = blocks.get(state);
-                if (real.type == air.type) continue;
-                if (pass == 0) ships().onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimension, real.type, air.type, 0, 0);
-                else ships().onSetBlock(pos.getX(), pos.getY(), pos.getZ(), dimension, air.type, real.type, 0, real.mass);
-            }
-            // At a weight of zero, the core also forgets where the middle was
-            if (pass == 0) ships().onSetBlock(box.minX(), box.minY(), box.minZ(), dimension, air.type, air.type, ship.getInertiaData().getMass(), 0);
-        }
-        ship.setStatic(wasStatic);
-        return true;
     }
 
     /** Many ships at once: a cube of iron blocks where the player looks, or a tower of planks. */

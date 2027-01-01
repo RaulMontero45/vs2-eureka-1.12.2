@@ -1,5 +1,6 @@
 package io.github.raulmontero45.eurekaport;
 
+import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -35,6 +36,10 @@ public final class HelmTile extends TileEntity implements ITickable {
             else ShipApi.makeShip(world, blocks);
         } catch (IllegalArgumentException refused) {
             player.sendStatusMessage(new TextComponentString(refused.getMessage()), true);
+        } catch (RuntimeException e) {
+            // Such as an addon that fails. The server must not stop because of it
+            VS2Port.LOGGER.error("The helm at {} failed", pos, e);
+            player.sendStatusMessage(new TextComponentString("Something went wrong, see the log"), true);
         }
     }
 
@@ -64,6 +69,10 @@ public final class HelmTile extends TileEntity implements ITickable {
             ShipApi.unmakeShip(world, ship);
         } catch (IllegalArgumentException refused) {
             player.sendStatusMessage(new TextComponentString(refused.getMessage()), true);
+        } catch (RuntimeException e) {
+            // Such as an addon that fails. The server must not stop because of it
+            VS2Port.LOGGER.error("The helm at {} failed", pos, e);
+            player.sendStatusMessage(new TextComponentString("Something went wrong, see the log"), true);
         }
     }
 

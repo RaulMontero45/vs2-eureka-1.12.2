@@ -40,7 +40,7 @@ public final class HelmScreen extends GuiContainer {
         super.updateScreen();
         boolean onShip = ship() != null;
         for (GuiButton button : buttonList) {
-            button.enabled = button.id == HelmMenu.ASSEMBLE ? !onShip : onShip && EurekaConfig.allowDisassembly;
+            button.enabled = button.id == HelmMenu.ASSEMBLE ? !onShip : onShip && (button.id == HelmMenu.ALIGN || EurekaConfig.allowDisassembly);
             if (button.id == HelmMenu.ALIGN) button.displayString = I18n.format(menu.isAligning() ? "eurekaport.helm.aligning" : "eurekaport.helm.align");
         }
     }

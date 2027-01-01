@@ -87,14 +87,18 @@ public class EngineTile extends TileEntity implements ITickable, ISidedInventory
         EurekaControl control = Helms.controlAt(world, pos);
         if (control != null) {
             // Full power already a bit below full heat, so that the speed doesn't flicker
-            double share = heat < maxEffectiveFuel ? heat / 100 : 1;
-            double power = getStats().powerMultiplier();
-            control.addPower((EurekaConfig.enginePowerLinearMin + (EurekaConfig.enginePowerLinear - EurekaConfig.enginePowerLinearMin) * share) * power,
-                (EurekaConfig.enginePowerAngularMin + (EurekaConfig.enginePowerAngular - EurekaConfig.enginePowerAngularMin) * share) * power);
+            applyPower(control, heat < maxEffectiveFuel ? heat / 100 : 1);
         }
         heat = Math.max(heat - (heat * EurekaConfig.engineHeatChangeExponent + 1) * EurekaConfig.engineHeatLoss, 0);
         // The world only saves what it is told has changed
         if (world.getTotalWorldTime() % 20 == 0) markDirty();
+    }
+
+    /** Gives this engine's power to the ship, every tick in which the engine has heat. {@code effectiveHeat} goes from 0 to 1. */
+    protected void applyPower(EurekaControl control, double effectiveHeat) {
+        double power = getStats().powerMultiplier();
+        control.addPower((EurekaConfig.enginePowerLinearMin + (EurekaConfig.enginePowerLinear - EurekaConfig.enginePowerLinearMin) * effectiveHeat) * power,
+            (EurekaConfig.enginePowerAngularMin + (EurekaConfig.enginePowerAngular - EurekaConfig.enginePowerAngularMin) * effectiveHeat) * power);
     }
 
     private void consumeFuel() {

@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port.client;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
+import net.minecraft.init.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.client.audio.ITickableSound;
 import java.util.WeakHashMap;
@@ -117,6 +120,12 @@ public final class ShipEffects {
             BlockPos pos = new BlockPos(minX + RANDOM.nextInt(sizeX), minY + RANDOM.nextInt(sizeY), minZ + RANDOM.nextInt(sizeZ));
             IBlockState state = world.getBlockState(pos);
             state.getBlock().randomDisplayTick(state, world, pos, RANDOM);
+            if (state.getBlock() == Blocks.BARRIER && seesBarriers()) world.spawnParticle(EnumParticleTypes.BARRIER, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0, 0, 0);
         }
+    }
+
+    private static boolean seesBarriers() {
+        EntityPlayer player = Minecraft.getMinecraft().player;
+        return player != null && player.isCreative() && (player.getHeldItemMainhand().getItem() == Item.getItemFromBlock(Blocks.BARRIER) || player.getHeldItemOffhand().getItem() == Item.getItemFromBlock(Blocks.BARRIER));
     }
 }

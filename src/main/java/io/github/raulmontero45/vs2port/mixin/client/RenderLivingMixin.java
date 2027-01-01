@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.mixin.client;
 
+import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
+import net.minecraft.client.renderer.culling.ICamera;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.github.raulmontero45.vs2port.ship.Ships;
@@ -39,5 +41,13 @@ public abstract class RenderLivingMixin<T extends EntityLiving> {
             holder.prevPosY = before[4];
             holder.prevPosZ = before[5];
         }
+    }
+
+    /** Also when only the fence on the ship is in view. */
+    @WrapMethod(method = "shouldRender(Lnet/minecraft/entity/EntityLiving;Lnet/minecraft/client/renderer/culling/ICamera;DDD)Z")
+    private boolean vs2port$seeLeash(T animal, ICamera view, double x, double y, double z, Operation<Boolean> original) {
+        if (original.call(animal, view, x, y, z)) return true;
+        Entity holder = animal.getLeashed() ? animal.getLeashHolder() : null;
+        return holder != null && Ships.owning(holder.world, new BlockPos(holder)) != null && view.isBoundingBoxInFrustum(ShipBlocksNearby.toWorld(holder.world, holder.getRenderBoundingBox()));
     }
 }

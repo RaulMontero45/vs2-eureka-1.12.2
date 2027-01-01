@@ -1,0 +1,5 @@
+vs2port.key.category=Conduite
+vs2port.key.down=Descendre
+item.vs2port.ship_creator.name=Créateur de vaisseau
+item.vs2port.ship_creator_smaller.name=Créateur de mini vaisseau
+tile.vs2port.test_chair.name=Siège de débogage

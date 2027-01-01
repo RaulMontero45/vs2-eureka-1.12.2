@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipyardChunk;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.CoreManager;
@@ -20,6 +21,7 @@ public abstract class ChunkProviderServerMixin {
         Chunk chunk = new Chunk(((ChunkProviderServer) (Object) this).world, x, z);
         chunk.setTerrainPopulated(true);
         chunk.setLightPopulated(true);
+        ((ShipyardChunk) chunk).vs2port$setNew(true);
         return chunk;
     }
 }

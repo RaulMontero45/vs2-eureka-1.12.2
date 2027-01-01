@@ -1,5 +1,7 @@
 package io.github.raulmontero45.eurekaport;
 
+import java.util.HashSet;
+import java.util.Set;
 import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import io.github.raulmontero45.vs2port.api.ShipDriver;
@@ -42,6 +44,9 @@ public final class Helms extends WorldSavedData {
         ShipApi.onBlockChange((world, ship, pos, before, after) -> {
             if (current != null) current.blockChanged(ship, before, after);
         });
+        ShipApi.onShipLoaded((world, ship, blocks) -> {
+            if (current != null) current.countAgain(ship, blocks);
+        });
         ShipApi.onPhysicsTick(level -> {
             Helms helms = current;
             if (helms != null) helms.physicsStep(level);
@@ -78,6 +83,30 @@ public final class Helms extends WorldSavedData {
         markDirty();
     }
 
+    /** In case this file and the chunks don't belong together, after a crash or when one of them was replaced. */
+    private void countAgain(Ship ship, Map<IBlockState, Integer> blocks) {
+        EurekaControl counted = new EurekaControl();
+        blocks.forEach((state, count) -> {
+            counted.helms += helms(state) * count;
+            counted.balloons += balloons(state) * count;
+            counted.floaters += FloaterBlock.strength(state) * count;
+            counted.anchors += AnchorBlock.count(state) * count;
+            counted.anchorsActive += AnchorBlock.countActive(state) * count;
+        });
+        EurekaControl known = controls.get(ship.getId());
+        if (known == null && counted.isEmpty()) return;
+        if (known == null) controls.put(ship.getId(), known = new EurekaControl());
+        if (known.helms == counted.helms && known.balloons == counted.balloons && known.floaters == counted.floaters && known.anchors == counted.anchors
+            && known.anchorsActive == counted.anchorsActive) return;
+        VS2Port.LOGGER.warn("Ship {} was saved with other blocks than it has, so its helms, balloons, floaters and anchors were counted again", ship.getId());
+        known.helms = counted.helms;
+        known.balloons = counted.balloons;
+        known.floaters = counted.floaters;
+        known.anchors = counted.anchors;
+        known.anchorsActive = counted.anchorsActive;
+        markDirty();
+    }
+
     private static int helms(IBlockState state) { return state.getBlock() instanceof HelmBlock ? 1 : 0; }
     private static int balloons(IBlockState state) { return state.getBlock() instanceof BalloonBlock ? 1 : 0; }
 
@@ -91,10 +120,13 @@ public final class Helms extends WorldSavedData {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         Helms helms = current;
         if (helms == null || event.phase != TickEvent.Phase.END) return;
+        Set<Long> there = new HashSet<>();
         for (Ship ship : ShipApi.allShips()) {
+            there.add(ship.getId());
             EurekaControl control = helms.controls.get(ship.getId());
             if (control != null) helms.update(ship, control);
         }
+        if (helms.controls.keySet().retainAll(there)) helms.markDirty();
     }
 
     private void update(Ship ship, EurekaControl control) {
@@ -157,7 +189,7 @@ public final class Helms extends WorldSavedData {
             control.anchors = one.getInteger("anchors");
             control.anchorsActive = one.getInteger("anchorsActive");
             if (one.hasKey("cruise")) {
-                int[] cruise = one.getIntArray("cruise");
+                int[] cruise = java.util.Arrays.copyOf(one.getIntArray("cruise"), 4);
                 control.control = new EurekaControl.Input(EnumFacing.byHorizontalIndex(cruise[0]), cruise[1], cruise[2], cruise[3], false, false, 0);
                 control.cruising = true;
                 control.toldCruising = true;

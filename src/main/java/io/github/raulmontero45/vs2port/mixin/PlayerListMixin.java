@@ -1,5 +1,7 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipCollision;
+import net.minecraft.entity.player.EntityPlayerMP;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -35,5 +37,14 @@ public abstract class PlayerListMixin {
         if (place == null || !CoreManager.isShipyard(place.getX() >> 4, place.getZ() >> 4)) return place;
         // Not if the ship is gone
         return Ships.owning(world, place) == null ? null : new BlockPos(ShipEntities.toWorld(world, place.getX() + 0.5, place.getY() + 0.5, place.getZ() + 0.5));
+    }
+
+    /** The place above is a whole block, but the deck is at any height, and who wakes up inside it falls through. */
+    @WrapOperation(method = "recreatePlayerEntity(Lnet/minecraft/entity/player/EntityPlayerMP;IZ)Lnet/minecraft/entity/player/EntityPlayerMP;", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/EntityPlayerMP;setLocationAndAngles(DDDFF)V"))
+    private void vs2port$wakeUpOnDeck(EntityPlayerMP player, double x, double y, double z, float yaw, float pitch, Operation<Void> original) {
+        original.call(player, x, y, z, yaw, pitch);
+        double deck = ShipCollision.onDeck(player, x, y, z);
+        if (deck != y) original.call(player, x, deck + 0.05, z, yaw, pitch);
     }
 }

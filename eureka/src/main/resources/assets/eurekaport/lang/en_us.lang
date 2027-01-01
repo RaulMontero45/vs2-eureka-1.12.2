@@ -33,6 +33,6 @@ eurekaport.helm.assemble=Assemble
 eurekaport.helm.disassemble=Disassemble
 eurekaport.helm.align=Align
 eurekaport.helm.aligning=Aligning...
-eurekaport.helm.too_big=Ship is too big! Max size is %s blocks
+eurekaport.helm.too_big=Ship is too big! Max size is %s blocks (changeable in the config)
 eurekaport.helm.start_cruising=Cruise control enabled
 eurekaport.helm.stop_cruising=Cruise control disabled

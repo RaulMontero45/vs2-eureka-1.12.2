@@ -169,7 +169,7 @@ public final class Network {
                 if (spot != null) {
                     Ship ship = ShipApi.ship(player.world, spot.ship);
                     // Never trust a client: others must not see this player where they aren't. Ships can be some ticks apart
-                    if (ship == null || !spot.at.isFinite() || !(ship.getShipToWorld().transformPosition(new Vector3d(spot.at))
+                    if (ship == null || !spot.at.isFinite() || !Float.isFinite(spot.yaw) || !Float.isFinite(spot.headYaw) || !(ship.getShipToWorld().transformPosition(new Vector3d(spot.at))
                         .distance(player.posX, player.posY, player.posZ) < 16)) spot = null;
                 }
                 ((ShipRider) player).vs2port$setReported(spot);

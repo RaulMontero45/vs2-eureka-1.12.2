@@ -160,4 +160,10 @@ public abstract class WorldMixin {
 
     @Inject(method = "onEntityRemoved", at = @At("HEAD"))
     private void vs2port$physicsEntityGone(Entity entity, CallbackInfo ci) { if (entity instanceof PhysicsEntity one) PhysicsTiles.remove(one); }
+
+    /** Something that moves absurdly fast must not search millions of blocks. From VS2's MixinBlockCollisions. */
+    @WrapMethod(method = "getCollisionBoxes(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/AxisAlignedBB;ZLjava/util/List;)Z")
+    private boolean vs2port$notEverywhere(Entity entity, AxisAlignedBB box, boolean any, List<AxisAlignedBB> found, Operation<Boolean> original) {
+        return !ShipBlocksNearby.isTooBig(box) && original.call(entity, box, any, found);
+    }
 }

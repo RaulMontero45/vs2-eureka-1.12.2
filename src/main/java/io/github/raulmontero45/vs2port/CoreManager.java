@@ -1,5 +1,8 @@
 package io.github.raulmontero45.vs2port;
 
+import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextComponentString;
 import io.github.raulmontero45.vs2port.ship.BlockPhysics;
 import io.github.raulmontero45.vs2port.ship.ShipServer;
 import io.netty.buffer.ByteBuf;
@@ -149,7 +152,10 @@ public final class CoreManager {
 
     @SubscribeEvent
     public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (ships != null) core.getHooks().afterClientJoinServer(ships.wrap((EntityPlayerMP) event.player));
+        if (ships == null) return;
+        core.getHooks().afterClientJoinServer(ships.wrap((EntityPlayerMP) event.player));
+        if (ships.getPipeline().isUsingDummyPhysics()) event.player.sendMessage(new TextComponentString("[VS2] Ships don't move, because the physics engine did not load on this "
+            + "computer. It needs 64-bit Windows, Linux or macOS. See the log for the reason.").setStyle(new Style().setColor(TextFormatting.RED).setBold(true)));
     }
 
     @SubscribeEvent

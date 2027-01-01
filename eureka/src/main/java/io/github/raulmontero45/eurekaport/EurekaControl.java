@@ -14,7 +14,7 @@ import org.valkyrienskies.core.api.ships.PhysShip;
  * (https://github.com/ValkyrienSkies/Eureka, Apache-2.0), with its settings in EurekaConfig. Changed: written in
  * Java, ships turn the short way when they align, and cruising follows counted key presses.
  */
-final class EurekaControl {
+public final class EurekaControl {
 
     private static final double ALIGN_THRESHOLD = 0.01;
     private static final double DISASSEMBLE_THRESHOLD = 0.02;
@@ -77,9 +77,9 @@ final class EurekaControl {
     boolean canDisassemble(Vector3dc position) { return disassembling && disassemblingTime > 0 && (Math.abs(angleUntilAligned) < DISASSEMBLE_THRESHOLD
         && positionUntilAligned.distanceSquared(position) < 4 || disassemblingTime > EurekaConfig.disassemblingTimeUntilForced); }
 
-    double enginePower() { return extraForceLinear; }
+    public double enginePower() { return extraForceLinear; }
 
-    void addPower(double linear, double angular) {
+    public void addPower(double linear, double angular) {
         powerLinear += linear;
         powerAngular += angular;
     }
@@ -216,7 +216,7 @@ final class EurekaControl {
         }
         if (!aligning || Math.abs(angle) <= ALIGN_THRESHOLD) return;
         if (Math.abs(angle) < 0.3) angle = Math.copySign(0.3, angle);
-        ship.applyWorldTorque(ship.getMomentOfInertia().transform(new Vector3d(turned.x, turned.y, turned.z).mul(-angle * EurekaConfig.stabilizationSpeed)));
+        torque(ship, ship.getMomentOfInertia().transform(new Vector3d(turned.x, turned.y, turned.z).mul(-angle * EurekaConfig.stabilizationSpeed)));
     }
 
     private void updateCruise(Input wanted) {
@@ -240,7 +240,7 @@ final class EurekaControl {
         Vector3d torque = rotation.transform(ship.getMomentOfInertia().transform(rotation.transformInverse(ideal)));
         double speed = ship.getVelocity().length();
         torque.mul(EurekaConfig.stabilizationTorqueConstant / Math.max(1, speed * speed * EurekaConfig.scaledInstability / ship.getMass() + speed * EurekaConfig.unscaledInstability));
-        ship.applyWorldTorque(torque);
+        torque(ship, torque);
         if (!stop) return;
 
         Vector3d against = new Vector3d(ship.getVelocity()).negate();
@@ -262,7 +262,7 @@ final class EurekaControl {
         banking.y = 0;
         banking.mul(-alpha * 1.5);
         rotation.transform(inertia.transform(rotation.transformInverse(banking)));
-        ship.applyWorldTorque(inertia.transform(new Vector3d(0, alpha, 0)).add(banking));
+        torque(ship, inertia.transform(new Vector3d(0, alpha, 0)).add(banking));
     }
 
     private Vector3d forwardForce(PhysShip ship, Input control, double liftFraction) {
@@ -299,8 +299,15 @@ final class EurekaControl {
         return (wanted - velocity - GRAVITY / EurekaConfig.elevationSnappiness) * mass * EurekaConfig.elevationSnappiness;
     }
 
-    private static Vector3d ahead(Input control) { return new Vector3d(control.ahead.getXOffset(), 0, control.ahead.getZOffset()); }
-    private static void force(PhysShip ship, Vector3d force) { ship.applyWorldForceToBodyPos(force, new Vector3d()); }
+    /** An addon's seat can face up or down, and then no direction is ahead. */
+    private static Vector3d ahead(Input control) {
+        if (control.ahead.getAxis().isVertical()) return new Vector3d(0, 0, 1);
+        return new Vector3d(control.ahead.getXOffset(), 0, control.ahead.getZOffset());
+    }
+    // One number that isn't finite would make the ship disappear for good
+
+    private static void force(PhysShip ship, Vector3d force) { if (force.isFinite()) ship.applyWorldForceToBodyPos(force, new Vector3d()); }
+    private static void torque(PhysShip ship, Vector3d torque) { if (torque.isFinite()) ship.applyWorldTorque(torque); }
     private static double clamp(double value, double min, double max) { return Math.max(min, Math.min(max, value)); }
     private static double smoothing(double smoothing, double max, double x) { return max - smoothing / (x + smoothing / max); }
 

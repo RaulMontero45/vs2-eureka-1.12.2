@@ -1,5 +1,6 @@
 package io.github.raulmontero45.vs2port.mixin;
 
+import io.github.raulmontero45.vs2port.ship.ShipyardChunk;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.client.ShipClient;
 import net.minecraft.block.state.IBlockState;
@@ -15,7 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Casts instead of using @Shadow, because the build doesn't translate shadowed names for the released game. */
 @Mixin(Chunk.class)
-public abstract class ChunkMixin {
+public abstract class ChunkMixin implements ShipyardChunk {
+
+    private boolean vs2port$new;
+
+    @Override public boolean vs2port$isNew() { return vs2port$new; }
+    @Override public void vs2port$setNew(boolean isNew) { vs2port$new = isNew; }
+
 
     /** Every block change in the game ends up here. The result is the old block, or null if nothing changed. */
     @Inject(method = "setBlockState", at = @At("RETURN"))

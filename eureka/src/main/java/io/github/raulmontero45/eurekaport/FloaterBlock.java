@@ -11,24 +11,27 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 /** Makes a ship float higher, less with a redstone signal. Translated from Eureka's FloaterBlock (Apache-2.0). */
-public final class FloaterBlock extends Block implements EurekaApi.SignalControlled {
+public class FloaterBlock extends Block implements EurekaApi.SignalControlled {
 
     private static final PropertyInteger POWER = BlockRedstoneWire.POWER;
     public static final FloaterBlock INSTANCE = new FloaterBlock();
 
-    private FloaterBlock() {
+    private FloaterBlock() { this("eurekaport", "floater"); }
+
+    /** For addons with their own kind. Register it yourself. */
+    protected FloaterBlock(String mod, String name) {
         super(Material.WOOD);
         setHardness(1);
         // The same strength against explosions as in Eureka, because this game version counts it differently
         setResistance(10 / 3F);
         setSoundType(SoundType.CLOTH);
         setCreativeTab(EurekaPort.TAB);
-        setRegistryName("eurekaport", "floater");
-        setTranslationKey("eurekaport.floater");
+        setRegistryName(mod, name);
+        setTranslationKey(mod + "." + name);
         setDefaultState(blockState.getBaseState().withProperty(POWER, 0));
     }
 
-    static int strength(IBlockState state) { return state.getBlock() == INSTANCE ? 15 - state.getValue(POWER) : 0; }
+    static int strength(IBlockState state) { return state.getBlock() instanceof FloaterBlock ? 15 - state.getValue(POWER) : 0; }
 
     @Override
     @SuppressWarnings("deprecation")

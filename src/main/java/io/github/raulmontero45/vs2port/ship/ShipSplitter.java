@@ -95,7 +95,14 @@ public final class ShipSplitter {
         boolean wasEnabled = disabled.add(ship.getId());
         try {
             for (Set<BlockPos> blocks : all) {
-                ServerShip part = ShipBuilder.build(ships, world, blocks);
+                ServerShip part;
+                try {
+                    part = ShipBuilder.build(ships, world, blocks);
+                } catch (IllegalArgumentException e) {
+                    // It stays with the old ship
+                    VS2Port.LOGGER.warn("A part of ship {} could not break off: {}", ship.getId(), e.getMessage());
+                    continue;
+                }
                 if (part == null) continue;
                 VS2Port.LOGGER.info("Ship {} broke apart, {} blocks of it are now ship {}", ship.getId(), blocks.size(), part.getId());
                 ShipApi.shipSplit(world, ship, part, blocks);
