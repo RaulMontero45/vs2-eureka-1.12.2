@@ -68,6 +68,9 @@ public final class DeckTest implements AutoTest.Step {
     private volatile Vector3d speedBefore;
 
     /** While it isn't static, the ship hovers, and drives as fast as this if it isn't null. */
+    /** With -Dvs2port.decktest.arrives=0, the player falls, as they would if the server was far behind. */
+    private static final int SHIP_ARRIVES = Integer.getInteger("vs2port.decktest.arrives", 10);
+
     private static volatile Vector3d drive;
     private static volatile long hovering = -1;
 
@@ -256,7 +259,9 @@ public final class DeckTest implements AutoTest.Step {
                 });
                 return next();
             case 12:
-                if (answer == null || ticks < 10) return null;
+                // From when the server did it, or the player comes back before the ship is there on their screen
+                if (answer == null) ticks = 0;
+                if (answer == null || ticks < SHIP_ARRIVES) return null;
                 ask((world, server) -> {
                     EntityPlayerMP back = new EntityPlayerMP(server.server, world, server.getGameProfile(), new net.minecraft.server.management.PlayerInteractionManager(world));
                     // The new player took over the real one's advancements, but has no connection to tell anyone about them
@@ -274,6 +279,7 @@ public final class DeckTest implements AutoTest.Step {
                 });
                 return next();
             case 13:
+                if (answer == null) return answerBefore(1, 90);
                 if (ticks < 30) return null;
                 // The ship drives while the player drops something
                 if (ticks == 45) ask((world, server) -> {

@@ -69,6 +69,21 @@ public final class ShipCollision {
         return result != null && result.movement.y() > -depth + 1e-6;
     }
 
+    /** How high an entity stands that is put there, if there is a deck. Decks are rarely at a whole height, and who appears inside one falls through. */
+    public static double onDeck(Entity entity, double x, double y, double z) {
+        Result fall = move(entity, entity.getEntityBoundingBox().offset(x - entity.posX, y + 1.2 - entity.posY, z - entity.posZ), 0, -2.2, 0, 0);
+        return fall == null || fall.movement.y() <= -2.2 ? y : y + 1.2 + fall.movement.y();
+    }
+
+    /** Whether this box in the world is partly inside the blocks of a ship. */
+    public static boolean isInside(World world, AxisAlignedBB box) {
+        AxisAlignedBB body = box.shrink(0.01);
+        for (Ship ship : Ships.touching(world, body)) {
+            for (AxisAlignedBB block : world.getCollisionBoxes(null, ShipBlocksNearby.transform(body, ship.getWorldToShip()))) if (ShipBlocksNearby.overlaps(block, ship, body)) return true;
+        }
+        return false;
+    }
+
     /** Whether the player stands on a ship or is right next to one, where Minecraft's movement checks are wrong. */
     public static boolean isNear(Entity entity) {
         if (((ShipRider) entity).vs2port$getShip() != null) return true;

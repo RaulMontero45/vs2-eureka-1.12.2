@@ -6,6 +6,7 @@ import io.github.raulmontero45.eurekaport.DeckTest;
 import io.github.raulmontero45.eurekaport.FuelTest;
 import io.github.raulmontero45.eurekaport.MobTest;
 import io.github.raulmontero45.eurekaport.AddonTest;
+import io.github.raulmontero45.eurekaport.AnimalsTest;
 import io.github.raulmontero45.eurekaport.MachinesTest;
 import io.github.raulmontero45.eurekaport.ShipLifeTest;
 import io.github.raulmontero45.eurekaport.VillageTest;
@@ -60,6 +61,7 @@ public final class EurekaClient {
         AutoTest.MORE.add(ShipLifeTest::new);
         AutoTest.MORE.add(VillageTest::new);
         AutoTest.MORE.add(MachinesTest::new);
+        AutoTest.MORE.add(AnimalsTest::new);
         if (AutoTest.ON) AddonTest.register();
     }
 

@@ -213,6 +213,12 @@ translated from the VS2 class for the same feature:
   VS2 has nothing for this, and its pistons don't push anyone. But in 1.12.2 a shulker box pushes by the distance between its
   place and the entity's, which is millions of blocks, and the game froze. When a player's game stutters, `WorldClientMixin`
   plays the rest of a piston's push before the moved block arrives, or the block would appear around the player.
+- `EntityAIFollowOwnerMixin`, `EntityAIFollowOwnerPlaceMixin`: pets come to an owner on a ship, and land on the deck instead of in it.
+  In newer versions of the game, VS2's path code already covers this.
+- `EntityAIMoveToBlockMixin`, `EntityAIEatGrassMixin`, `EntityLookHelperMixin`: villagers harvest fields on ships, cats sit on chests
+  and sheep eat grass there. VS2 lets mobs reach such blocks, but they only look for them in the world.
+- `EntityLivingBaseMixin` (`attemptTeleport`): endermen and chorus fruit find decks, and never end up inside a hull.
+- `ShadeOnShipsMixin`, `EntityAIFleeSunMixin`: zombies and skeletons don't burn under a ship's roof, and skeletons look for shade there. `EntityBoatMixin`: boats don't glide over the deck.
 - `EntityAIDoorInteractMixin`: villagers open doors on ships and zombies break them. `BlockCauldronMixin`: cauldrons put out fire.
 - `SealedAir`, used by `EntityMixin`, `client.ActiveRenderInfoMixin` and `client.BlockLiquidMixin`: closed rooms stay dry if the
   settings say so. The core searches for these rooms, but with its `enableWorldConnectivity` off it ignores single block

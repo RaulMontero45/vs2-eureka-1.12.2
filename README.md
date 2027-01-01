@@ -154,6 +154,7 @@ Different on purpose:
 - `/vs2` is an addition. VS2 has no command that makes ships or turns them back.
 - Pistons on ships push who stands there. In VS2 they don't.
 - Villagers open doors on ships, and zombies can break them. In VS2 they can't.
+- Villagers harvest fields on ships, cats sit on chests and sheep eat grass there. In VS2 they don't look for those on ships.
 - Fishing hooks that hit a ship stay in the world and the ship carries them. VS2 puts them among the ship's blocks.
 - Pigs and other mobs find the way around walls on turned ships a bit more often than in VS2.
 - VS2's tags don't exist in 1.12.2. For blocks of other mods, the kind of block and the ore dictionary decide which of VS2's weights

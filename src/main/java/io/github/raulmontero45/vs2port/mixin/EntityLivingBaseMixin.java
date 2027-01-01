@@ -11,6 +11,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.raulmontero45.vs2port.ship.ShipBlocksNearby;
 import io.github.raulmontero45.vs2port.ship.ShipSeat;
 import net.minecraft.block.state.IBlockState;
+import java.util.List;
+import net.minecraft.util.math.AxisAlignedBB;
+import io.github.raulmontero45.vs2port.ship.ShipCollision;
+import io.github.raulmontero45.vs2port.ship.ShipPaths;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -78,5 +82,23 @@ public abstract class EntityLivingBaseMixin {
         if (!(vehicle instanceof ShipSeat)) return;
         ((Entity) (Object) this).setPositionAndUpdate(vehicle.posX, vehicle.posY + 0.05, vehicle.posZ);
         ci.cancel();
+    }
+
+    // Endermen and chorus fruit. The game looks for the ground below, which would be far below a ship, or inside it
+
+    @WrapOperation(method = "attemptTeleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;getBlockState(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/state/IBlockState;"))
+    private IBlockState vs2port$teleportToShip(World world, BlockPos pos, Operation<IBlockState> original) { return ShipPaths.look(world, pos, original.call(world, pos)); }
+
+    @WrapOperation(method = "attemptTeleport", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/entity/EntityLivingBase;setPositionAndUpdate(DDD)V"))
+    private void vs2port$teleportOnDeck(EntityLivingBase self, double x, double y, double z, Operation<Void> original) {
+        // The game has already changed the place, but not the box around it
+        self.setPosition(x, y, z);
+        original.call(self, x, ShipCollision.onDeck(self, x, y, z), z);
+    }
+
+    @WrapOperation(method = "attemptTeleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;getCollisionBoxes(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;"))
+    private List<AxisAlignedBB> vs2port$notIntoShip(World world, Entity self, AxisAlignedBB box, Operation<List<AxisAlignedBB>> original) {
+        List<AxisAlignedBB> found = original.call(world, self, box);
+        return found.isEmpty() && ShipCollision.isInside(world, box) ? List.of(box) : found;
     }
 }
