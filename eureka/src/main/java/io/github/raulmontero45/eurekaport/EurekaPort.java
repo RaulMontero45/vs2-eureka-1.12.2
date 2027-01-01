@@ -64,6 +64,7 @@ public class EurekaPort {
     @SubscribeEvent
     public void onBlocks(RegistryEvent.Register<Block> event) {
         BLOCKS.forEach(event.getRegistry()::register);
+        if (Boolean.getBoolean("vs2port.autotest")) TestBlocks.register(event.getRegistry());
         for (Block helm : HelmBlock.ALL) Blocks.FIRE.setFireInfo(helm, 5, 20);
         for (Block balloon : BalloonBlock.ALL) Blocks.FIRE.setFireInfo(balloon, 30, 60);
         Blocks.FIRE.setFireInfo(FloaterBlock.INSTANCE, 5, 20);

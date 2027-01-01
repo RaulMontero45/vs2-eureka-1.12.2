@@ -36,10 +36,16 @@ public final class ShipSave extends WorldSavedData {
     /** Ships whose blocks are in the world already. They only still exist for the players to see, and must not come back. */
     private static final String LANDED = "landed";
 
+    /** Counts the saves, to tell which of the two files is newer. */
+    private static final String NUMBER = "save";
+
+    private static volatile boolean saved;
+
     private NBTTagCompound loaded;
     private VsiCore core;
     private VsiPipeline pipeline;
     private File copy;
+    private long number;
 
     /** The game creates this through reflection when it finds a saved file. */
     public ShipSave(String name) {
@@ -51,10 +57,19 @@ public final class ShipSave extends WorldSavedData {
         File file = overworld.getSaveHandler().getMapFileFromName(NAME);
         File copy = overworld.getSaveHandler().getMapFileFromName(COPY);
         ShipSave save = (ShipSave) storage.getOrLoadData(ShipSave.class, NAME);
-        VsiPipeline pipeline = save == null ? null : read(core, save.loaded, file);
+        NBTTagCompound second = contents(copy);
+        long number = save == null || save.loaded == null ? 0 : save.loaded.getLong(NUMBER);
+        long secondNumber = second == null ? 0 : second.getLong(NUMBER);
+        VsiPipeline pipeline = null;
+        if (save != null && secondNumber > number) {
+            // The copy is written first. So the game could not write the file itself, or was stopped right before that
+            VS2Port.LOGGER.warn("{} is older than its copy, so the copy is used", file);
+            pipeline = read(core, second, copy);
+        }
+        if (pipeline == null && save != null) pipeline = read(core, save.loaded, file);
         if (pipeline == null && (file.exists() || copy.exists())) {
             VS2Port.LOGGER.error("This world's ships could not be read from {}. Trying the copy, {}", file, copy);
-            pipeline = read(core, contents(copy), copy);
+            pipeline = read(core, second, copy);
             // Starting without the ships would overwrite them at the next save
             if (pipeline == null) throw new IllegalStateException("Could not read this world's ships, see the errors above. Put back " + file
                 + " from a backup of the world. If you have none, delete it and " + copy.getName() + " to play on without the ships.");
@@ -66,6 +81,7 @@ public final class ShipSave extends WorldSavedData {
             storage.setData(NAME, save);
         }
         save.core = core;
+        save.number = Math.max(number, secondNumber);
         save.copy = copy;
         save.pipeline = pipeline == null ? core.newPipeline() : pipeline;
         save.loaded = null;
@@ -114,6 +130,9 @@ public final class ShipSave extends WorldSavedData {
         loaded = nbt;
     }
 
+    /** Whether the last save is complete in at least one file. */
+    static boolean isSaved() { return saved; }
+
     /** The game calls this right before it opens the file to write over it. */
     @Override
     public NBTTagCompound writeToNBT(NBTTagCompound nbt) {
@@ -122,6 +141,8 @@ public final class ShipSave extends WorldSavedData {
         ShipServer ships = CoreManager.ships();
         if (ships != null) for (long id : ships.newShips().landing()) landed.appendTag(new NBTTagLong(id));
         nbt.setTag(LANDED, landed);
+        nbt.setLong(NUMBER, ++number);
+        saved = false;
         File next = new File(copy.getPath() + ".new");
         try {
             NBTTagCompound all = new NBTTagCompound();
@@ -132,6 +153,7 @@ public final class ShipSave extends WorldSavedData {
             // The stream is closed by the game's method, so open it again to be sure that it is on the disk
             try (FileOutputStream out = new FileOutputStream(next, true)) { out.getFD().sync(); }
             Files.move(next.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            saved = true;
         } catch (IOException e) {
             // Such as a full disk. The copy from before stays
             VS2Port.LOGGER.error("Could not save a copy of the ships", e);

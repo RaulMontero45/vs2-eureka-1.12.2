@@ -62,19 +62,39 @@ final class ShipCheck {
                 }
             }
         }
+        double weight = 0;
+        for (Map.Entry<IBlockState, Integer> one : blocks.entrySet()) weight += CoreManager.blocks().get(one.getKey()).mass * one.getValue();
+        double known = ship.getInertiaData().getMass();
+        boolean fits = Math.abs(weight - known) <= 1 + weight / 1000;
+        if (!fits && missesChunk(world, ship, blocks.isEmpty())) {
+            // The blocks may still be there, in a file that another program uses at the moment
+            VS2Port.LOGGER.error("Some blocks of ship {} could not be loaded. It stays as it is, and can't become blocks until the world is opened again", ship.getId());
+            server.incomplete.add(ship.getId());
+            return;
+        }
         if (blocks.isEmpty()) {
             VS2Port.LOGGER.warn("Ship {} has no blocks, so it is removed", ship.getId());
             server.delete(ship);
             return;
         }
-        double weight = 0;
-        for (Map.Entry<IBlockState, Integer> one : blocks.entrySet()) weight += CoreManager.blocks().get(one.getKey()).mass * one.getValue();
-        double known = ship.getInertiaData().getMass();
-        if (!(Math.abs(weight - known) <= 1 + weight / 1000)) {
+        if (!fits) {
             VS2Port.LOGGER.warn("Ship {} weighs {} kg, but its blocks weigh {} kg, so it is weighed again", ship.getId(), known, weight);
             weighAgain(server.getShips(), world, ship);
         }
         ShipApi.shipLoaded(world, ship, blocks);
+    }
+
+    /**
+     * Whether a chunk inside the ship's box could not be read. One that is in no file at all is normal where the ship has no blocks, unless
+     * there are none anywhere.
+     */
+    private static boolean missesChunk(WorldServer world, ServerShip ship, boolean nothing) {
+        AABBic box = ship.getShipAABB();
+        if (box == null) return false;
+        for (int x = box.minX() >> 4; x <= box.maxX() - 1 >> 4; x++) for (int z = box.minZ() >> 4; z <= box.maxZ() - 1 >> 4; z++) {
+            if (((ShipyardChunk) world.getChunk(x, z)).vs2port$isNew() && (nothing || world.getChunkProvider().isChunkGeneratedAt(x, z))) return true;
+        }
+        return false;
     }
 
     /** Takes all blocks away from the core and gives them back. */

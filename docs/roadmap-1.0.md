@@ -9,15 +9,15 @@ with the ports, and from reading the ports' own code for what can go wrong. 1.0 
 - [x] Worlds of older versions open with all their ships
 - [x] A game that is killed at any moment leaves no ship without its blocks, and no blocks twice
 - [x] Making a ship or landing it works completely or not at all, also with blocks of other mods that fail
-- [ ] Eureka counts helms, balloons and the rest again when its file is damaged or the mod was missing for a while *(written, its own test is missing)*
-- [ ] Ships without blocks are cleaned up *(written, its own test is missing)*
+- [x] Eureka counts helms, balloons and the rest again when its file is damaged or the mod was missing for a while
+- [x] Ships without blocks are cleaned up
 
 ## Nobody gets kicked, stuck or thrown out
 
-- [ ] Riding horses, pigs and boats on ships on a server *(written, tested with a horse)*
+- [x] Riding horses, pigs and boats on ships on a server
 - [x] A ship that disappears under a minecart rider
 - [x] Item frames and minecarts on ships stay visible after dying
-- [ ] Changing the dimension while a ship is being made *(written, its own test is missing)*
+- [x] Changing the dimension while a ship is being made
 - [x] Leaving the helm of a fast ship
 - [x] Waking up in a bed on a ship at any height
 - [ ] An addon's error, or an addon's strange numbers, don't stop the physics or the server *(written, tested with errors)*
@@ -30,11 +30,11 @@ with the ports, and from reading the ports' own code for what can go wrong. 1.0 
 - [x] Who sits on a tilted ship tilts with it
 - [ ] Far parts of big ships aren't cut off, and far chests and frames aren't drawn *(written, its own test is missing)*
 - [ ] Rain splashes and sounds on decks *(written, tested that rain finds the deck)*
-- [ ] Weights of balloons, and fluids of other mods *(written, its own test is missing)*
+- [x] Weights of balloons, and fluids of other mods
 - [x] Anchors and ballast drop when broken by hand, every projectile pops balloons
-- [ ] A setting for blocks that never become part of a ship *(written, its own test is missing)*
+- [x] A setting for blocks that never become part of a ship
 - [x] All of the originals' translations
-- [ ] Eureka's blocks can be extended by addons *(written, its own test is missing)*
+- [x] Eureka's blocks can be extended by addons
 
 ## Proven
 

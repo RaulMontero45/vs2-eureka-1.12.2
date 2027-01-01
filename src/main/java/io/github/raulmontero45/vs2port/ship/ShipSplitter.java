@@ -98,9 +98,9 @@ public final class ShipSplitter {
                 ServerShip part;
                 try {
                     part = ShipBuilder.build(ships, world, blocks);
-                } catch (IllegalArgumentException e) {
+                } catch (RuntimeException | LinkageError e) {
                     // It stays with the old ship
-                    VS2Port.LOGGER.warn("A part of ship {} could not break off: {}", ship.getId(), e.getMessage());
+                    VS2Port.LOGGER.warn("A part of ship {} could not break off", ship.getId(), e);
                     continue;
                 }
                 if (part == null) continue;

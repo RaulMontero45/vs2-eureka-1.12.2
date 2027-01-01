@@ -132,10 +132,14 @@ own data.
 
 - The game writes over `vs2port_ships.dat`. If it is stopped in the middle, half a file is left. So each save first makes `vs2port_ships_backup.dat`
   complete, under another name until it is on the disk. A damaged file is replaced by it and kept as `.damaged`. If both can't be read, the world
-  refuses to open, because continuing would overwrite them.
+  refuses to open, because continuing would overwrite them. Both count the saves, and the newer one is used. To go back to an older file by hand,
+  delete the copy too.
 - The game saves chunks and ships at different times. `MoveSaver` saves both at the end of each tick in which blocks moved: first where the
   blocks went, then the ships, then where they came from. A kill at any moment can leave the blocks twice, but never lose them.
+  If the disk is full, the place where they came from is not written, and it tries again every 5 seconds.
+- The game's file thread takes a chunk out of its line before it writes it. `AnvilChunkLoaderMixin` has a lock, so that nobody gets or writes an older one meanwhile.
 - Blocks without a ship, left by such a kill, are removed before their place is used for a new ship (`ShipBuilder.clear`).
+- A ship whose blocks could not be read, for example because another program uses the file, is kept but can't become blocks (`ShipServer.incomplete`).
 - A ship without blocks is removed when it is loaded, and one whose weight doesn't fit its blocks is weighed again. Addons hear
   what blocks it has (`ShipApi.onShipLoaded`), and Eureka counts its parts again.
 - `ShipBuilder.move` does everything that can fail before it moves anything, and puts everything back if it fails later.

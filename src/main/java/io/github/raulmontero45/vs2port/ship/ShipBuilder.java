@@ -130,7 +130,7 @@ public final class ShipBuilder {
         Runnable moved;
         try {
             moved = move(world, blocks, targets, Rotation.NONE, source, ship);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             // Everything is where it was, so there is no ship
             CoreManager.ships().delete(ship);
             throw e;
@@ -206,6 +206,7 @@ public final class ShipBuilder {
                 }
             }
         });
+        if (server.incomplete.contains(ship.getId())) throw new IllegalArgumentException("Some of the ship's blocks could not be loaded, see the log. Open the world again first");
         if (blocks.isEmpty()) throw new IllegalArgumentException("The ship has no blocks");
 
         // Round only one block's place and count the others from there, or rounding could tear the ship apart
@@ -238,7 +239,7 @@ public final class ShipBuilder {
         Runnable moved;
         try {
             moved = move(world, blocks, targets, turn, ship, null);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             server.newShips().stay(ship);
             ship.setStatic(wasStatic);
             throw e;
@@ -253,6 +254,10 @@ public final class ShipBuilder {
         server.getDrivers().remove(ship.getId());
         // Not later, because the core may remove the empty ship at any time
         ShipyardEntities.leaveAll(world, ship);
+        // The chunks that now have them must be saved before the ship's
+        List<BlockPos> left = new ArrayList<>();
+        for (Entity entity : world.getEntitiesWithinAABB(Entity.class, around)) left.add(new BlockPos(entity));
+        server.saver().moved(world, List.of(), left);
         lift(world, around);
         moved.run();
         return blocks.size();
@@ -330,6 +335,7 @@ public final class ShipBuilder {
         List<IBlockState> before = new ArrayList<>();
         boolean capturing = world.captureBlockSnapshots;
         boolean restoring = world.restoringBlockSnapshots;
+        int captured = world.capturedBlockSnapshots.size();
         // These two stop blocks from reacting to being moved: a torch would check its wall, a shulker box would drop itself
         world.captureBlockSnapshots = true;
         world.restoringBlockSnapshots = true;
@@ -355,29 +361,33 @@ public final class ShipBuilder {
                     if (copy == null) continue;
                     copy.rotate(turn);
                     world.setTileEntity(now, copy);
-                } catch (RuntimeException | LinkageError e) {
+                } catch (Throwable e) {
                     for (int k = 0; k < before.size(); k++) replace(world, targets.get(k), before.get(k));
-                    throw refusal(blocks.get(i), states.get(i), e);
+                    if (e instanceof RuntimeException || e instanceof LinkageError) throw refusal(blocks.get(i), states.get(i), e);
+                    throw e;
                 }
             }
             // From here on it has happened, and no error may stop it halfway. Without its contents, an old chest has nothing to spill
-            for (BlockPos old : blocks) if (world.getTileEntity(old) != null) world.removeTileEntity(old);
+            for (BlockPos old : blocks) removeTile(world, old);
             for (BlockPos old : blocks) replace(world, old, Blocks.AIR.getDefaultState());
         } finally {
             moving = null;
             world.captureBlockSnapshots = capturing;
             world.restoringBlockSnapshots = restoring;
+            // Otherwise a protection mod that refuses the next block also brings these back
+            while (world.capturedBlockSnapshots.size() > captured) world.capturedBlockSnapshots.remove(world.capturedBlockSnapshots.size() - 1);
         }
         CoreManager.ships().saver().moved(world, blocks, targets);
-        ShipLight.update(world, blocks, targets);
+        Guard.run(ShipLight.class, () -> ShipLight.update(world, blocks, targets));
         for (int i = 0; i < blocks.size(); i++) {
             BlockPos old = blocks.get(i);
-            world.notifyBlockUpdate(old, states.get(i), Blocks.AIR.getDefaultState(), 3);
-            Guard.run(states.get(i).getBlock(), () -> world.notifyNeighborsRespectDebug(old, Blocks.AIR, true));
+            IBlockState was = states.get(i);
+            Guard.run(was.getBlock(), () -> world.notifyBlockUpdate(old, was, Blocks.AIR.getDefaultState(), 3));
+            Guard.run(was.getBlock(), () -> world.notifyNeighborsRespectDebug(old, Blocks.AIR, true));
         }
         for (BlockPos now : targets) {
             IBlockState state = world.getBlockState(now);
-            world.notifyBlockUpdate(now, Blocks.AIR.getDefaultState(), state, 3);
+            Guard.run(state.getBlock(), () -> world.notifyBlockUpdate(now, Blocks.AIR.getDefaultState(), state, 3));
             Guard.run(state.getBlock(), () -> world.notifyNeighborsRespectDebug(now, state.getBlock(), true));
         }
         VS2Port.LOGGER.info("Moved {} blocks in {} ms", blocks.size(), (System.nanoTime() - start) / 1000000);
@@ -397,9 +407,18 @@ public final class ShipBuilder {
         return new IllegalArgumentException("The block " + state.getBlock().getLocalizedName() + " at " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " can't be moved, see the log");
     }
 
+    /** Also if it fails while it goes. */
+    private static void removeTile(WorldServer world, BlockPos pos) {
+        Map<BlockPos, TileEntity> tiles = world.getChunk(pos).getTileEntityMap();
+        TileEntity tile = world.getTileEntity(pos);
+        if (tile == null) return;
+        Guard.run(tile, () -> world.removeTileEntity(pos));
+        tiles.remove(pos);
+    }
+
     /** Whatever the old block thinks of it. */
     private static void replace(WorldServer world, BlockPos pos, IBlockState state) {
-        if (world.getTileEntity(pos) != null) world.removeTileEntity(pos);
+        removeTile(world, pos);
         Chunk chunk = world.getChunk(pos);
         Guard.run(world.getBlockState(pos).getBlock(), () -> chunk.setBlockState(pos, state));
         if (world.getBlockState(pos) == state) return;
@@ -419,6 +438,12 @@ public final class ShipBuilder {
         Set<ChunkPos> chunks = new LinkedHashSet<>();
         for (BlockPos pos : targets) {
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) chunks.add(new ChunkPos((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z));
+        }
+        // What was saved of a long ship can also be farther away, but still in the region where all ships of this place go
+        ChunkPos first = chunks.iterator().next();
+        for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) {
+            ChunkPos pos = new ChunkPos((first.x & ~31) + x, (first.z & ~31) + z);
+            if (CoreManager.isShipyard(pos.x, pos.z) && world.getChunkProvider().isChunkGeneratedAt(pos.x, pos.z)) chunks.add(pos);
         }
         for (ChunkPos pos : chunks) {
             if (!CoreManager.isShipyard(pos.x, pos.z)) continue;

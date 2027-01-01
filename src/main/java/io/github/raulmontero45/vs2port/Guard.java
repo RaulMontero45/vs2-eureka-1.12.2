@@ -16,7 +16,7 @@ public final class Guard {
         try {
             what.run();
         } catch (RuntimeException | LinkageError e) {
-            String name = who.getClass().getName();
+            String name = (who instanceof Class<?> type ? type : who.getClass()).getName();
             long now = System.nanoTime();
             Long last = LOGGED.get(name);
             if (last != null && now - last < REPEAT_NANOS) return;

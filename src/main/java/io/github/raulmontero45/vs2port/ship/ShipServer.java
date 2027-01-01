@@ -76,7 +76,7 @@ public final class ShipServer {
     private final NewShips newShips = new NewShips();
     private final ShipSplitter splitter;
     private final MoveSaver saver = new MoveSaver();
-    private final ShipCheck check;
+    private ShipCheck check;
     /** Ships whose closed rooms may have changed, and how many ticks to wait until the core knows them. */
     private final Map<Long, Integer> airChanged = new HashMap<>();
     private final Map<UUID, ShipPlayer> players = new ConcurrentHashMap<>();
@@ -97,7 +97,16 @@ public final class ShipServer {
     /** Weighs all blocks of a ship again, in case their weights have changed. False if it isn't loaded. */
     public static boolean remass(WorldServer world, ServerShip ship) { return ShipCheck.weighAgain(CoreManager.ships().ships, world, ship); }
 
-    MoveSaver saver() { return saver; }
+    /** For tests. Otherwise this only happens when a world is opened. */
+    public void checkShipsAgain() {
+        incomplete.clear();
+        check = new ShipCheck(ships);
+    }
+
+    /** Ships that miss blocks, because a file could not be read. */
+    final Set<Long> incomplete = new HashSet<>();
+
+    public MoveSaver saver() { return saver; }
 
     public static String dimensionId(World world) { return "minecraft:dimension:" + world.provider.getDimension(); }
 
@@ -141,12 +150,12 @@ public final class ShipServer {
 
     public void chunkLoaded(World world, int x, int z) {
         WorldTerrain terrain = worlds.get(dimensionId(world));
-        if (terrain != null) terrain.chunkLoaded(x, z);
+        if (terrain != null && terrain.world == world) terrain.chunkLoaded(x, z);
     }
 
     public void chunkUnloaded(World world, int x, int z) {
         WorldTerrain terrain = worlds.get(dimensionId(world));
-        if (terrain != null) terrain.chunkUnloaded(x, z);
+        if (terrain != null && terrain.world == world) terrain.chunkUnloaded(x, z);
     }
 
     public void blockChanged(World world, BlockPos pos, IBlockState before, IBlockState after) {
@@ -158,6 +167,8 @@ public final class ShipServer {
         int chunkX = pos.getX() >> 4;
         int chunkZ = pos.getZ() >> 4;
         WorldTerrain terrain = worlds.get(dimensionId(world));
+        // Some mods make pretend worlds with the number of a real one
+        if (!(world instanceof WorldServer) || terrain != null && terrain.world != world) return;
         // The core must hear about every ship block, because it adds up the ship's weight from these changes.
         // Ground chunks it doesn't know yet will be sent whole later.
         if (!core.isChunkInShipyard(chunkX, chunkZ) && (terrain == null || !terrain.knows(chunkX, chunkZ))) return;

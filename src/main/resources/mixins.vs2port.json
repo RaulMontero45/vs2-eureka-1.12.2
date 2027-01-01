@@ -57,6 +57,7 @@
     "PlayerChunkMapInvoker",
     "PlayerListMixin",
     "RegionFileCacheMixin",
+    "RegionFileMixin",
     "ProjectileHelperMixin",
     "RandomPositionGeneratorMixin",
     "ServerWorldEventHandlerMixin",

@@ -1,9 +1,6 @@
 package io.github.raulmontero45.vs2port.ship;
 
-import io.github.raulmontero45.vs2port.mixin.AnvilChunkLoaderAccessor;
 import net.minecraft.world.chunk.Chunk;
-import net.minecraft.nbt.NBTTagCompound;
-import java.util.concurrent.locks.LockSupport;
 import io.github.raulmontero45.vs2port.VS2Port;
 import java.io.IOException;
 import java.util.Collection;
@@ -25,9 +22,10 @@ public final class MoveSaver {
 
     private record Chunks(Set<ChunkPos> from, Set<ChunkPos> to) { }
 
-    private static final int MAX_TRIES = 200;
+    private static final int RETRY_TICKS = 100;
 
     private final Map<WorldServer, Chunks> moved = new LinkedHashMap<>();
+    private int wait;
 
     void moved(WorldServer world, Collection<BlockPos> from, Collection<BlockPos> to) {
         Chunks chunks = moved.computeIfAbsent(world, one -> new Chunks(new LinkedHashSet<>(), new LinkedHashSet<>()));
@@ -38,43 +36,45 @@ public final class MoveSaver {
     /** A landed ship is gone for good, so that it isn't there again after a kill. */
     void shipGone(WorldServer world) { moved.computeIfAbsent(world, one -> new Chunks(new LinkedHashSet<>(), new LinkedHashSet<>())); }
 
+    /** For tests. */
+    public boolean isDone() { return moved.isEmpty(); }
+
     void tick() {
-        if (moved.isEmpty()) return;
+        if (moved.isEmpty() || --wait > 0) return;
         long start = System.nanoTime();
         // Someone who turned saving off, for a backup, doesn't want this either
         moved.keySet().removeIf(world -> world.disableLevelSaving);
-        moved.forEach((world, chunks) -> save(world, chunks.to));
-        moved.keySet().stream().findFirst().ifPresent(world -> world.getMapStorage().saveAllData());
-        moved.forEach((world, chunks) -> save(world, chunks.from));
-        if (!moved.isEmpty()) VS2Port.LOGGER.debug("Saved the moved blocks in {} ms", (System.nanoTime() - start) / 1000000);
+        if (moved.isEmpty()) return;
+        boolean good = true;
+        for (Map.Entry<WorldServer, Chunks> one : moved.entrySet()) good &= save(one.getKey(), one.getValue().to);
+        moved.keySet().iterator().next().getMapStorage().saveAllData();
+        good &= ShipSave.isSaved();
+        if (!good) {
+            // Where the blocks came from, they are still in the files. That must stay so until they are in their new place there
+            VS2Port.LOGGER.error("Could not save the blocks that moved. Is the disk full? Trying again in {} seconds", RETRY_TICKS / 20);
+            wait = RETRY_TICKS;
+            return;
+        }
+        for (Map.Entry<WorldServer, Chunks> one : moved.entrySet()) save(one.getKey(), one.getValue().from);
+        VS2Port.LOGGER.debug("Saved the moved blocks in {} ms", (System.nanoTime() - start) / 1000000);
         moved.clear();
     }
 
-    private static void save(WorldServer world, Set<ChunkPos> chunks) {
-        for (ChunkPos pos : chunks) {
-            try {
-                save(world, world.getChunk(pos.x, pos.z), pos);
-            } catch (IOException | MinecraftException | RuntimeException e) {
-                VS2Port.LOGGER.error("Could not save chunk {} {}", pos.x, pos.z, e);
-            }
-        }
-    }
-
-    /** The game puts chunks in a line for its file thread, where hundreds can be ahead of this one. So take it out and write it here. */
-    private static void save(WorldServer world, Chunk chunk, ChunkPos pos) throws IOException, MinecraftException {
+    /** The game puts chunks in a line for its file thread, where hundreds can be ahead of these. So write them here. */
+    private static boolean save(WorldServer world, Set<ChunkPos> chunks) {
         IChunkLoader loader = world.getChunkProvider().chunkLoader;
-        for (int i = 0; i < MAX_TRIES; i++) {
-            loader.saveChunk(world, chunk);
-            // Another mod's way of saving
-            if (!(loader instanceof AnvilChunkLoaderAccessor files)) return;
-            NBTTagCompound data = files.vs2port$getWaiting().remove(pos);
-            if (data != null) {
-                files.vs2port$write(pos, data);
-                return;
+        return FileErrors.without(() -> {
+            for (ChunkPos pos : chunks) {
+                try {
+                    Chunk chunk = world.getChunk(pos.x, pos.z);
+                    // Otherwise it is another mod's way of saving
+                    if (!(loader instanceof ChunkFiles files)) loader.saveChunk(world, chunk);
+                    else if (!files.vs2port$writeNow(world, chunk)) FileErrors.happened();
+                } catch (IOException | MinecraftException | RuntimeException e) {
+                    VS2Port.LOGGER.error("Could not save chunk {} {}", pos.x, pos.z, e);
+                    FileErrors.happened();
+                }
             }
-            // While the file thread writes an older one, the game drops the new one
-            LockSupport.parkNanos(1_000_000);
-        }
-        VS2Port.LOGGER.warn("Chunk {} {} is saved later, because the disk is slow", pos.x, pos.z);
+        });
     }
 }

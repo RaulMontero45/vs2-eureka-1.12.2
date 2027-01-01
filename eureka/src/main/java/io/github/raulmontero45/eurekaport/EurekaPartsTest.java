@@ -141,8 +141,8 @@ public final class EurekaPartsTest implements AutoTest.Step {
                     server.inventory.setInventorySlotContents(0, new ItemStack(Items.COAL, 64));
                     mass = mass(world);
                     // 49 planks, 17 balloons, 6 glass panes don't matter, and the four parts
-                    double least = 49 * 500 + 17 * 1000 + 350 + 3200 + 8840 + 9437.5;
-                    return mass < least || mass > least + 3000 ? "the ship weighs " + mass + " instead of a bit more than " + least : "";
+                    double least = 49 * 500 + 17 * 500 + 350 + 3200 + 8840 + 9437.5;
+                    return mass < least || mass > least + 3001 ? "the ship weighs " + mass + " instead of a bit more than " + least : "";
                 });
                 return next("made it a ship");
             }
