@@ -30,7 +30,7 @@ public final class AutoTest {
     /** Addons put their own tests here. They run last, in the same world. */
     public static final List<Supplier<Step>> MORE = new ArrayList<>();
 
-    private static final int MAX_SECONDS = 700;
+    private static final int MAX_SECONDS = 700 + 70 * Integer.getInteger("vs2port.autotest.long", 0);
     /** With -Dvs2port.autotest.only=2, only the third of the addons' tests runs. For finding out what is wrong with it. */
     private static final int ONLY = Integer.getInteger("vs2port.autotest.only", -1);
     /** And with -Dvs2port.autotest.until=5 as well, all from there to the sixth. */

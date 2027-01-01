@@ -130,7 +130,8 @@ public final class MachinesTest extends ServerSteps {
         steps.add(() -> waited > 20);
         steps.add(() -> { near(player, 1.5, 1, 6.5, 0.3, "the player stands on deck"); return true; });
         steps.add(() -> { sailing = true; ship.setStatic(false); return true; });
-        steps.add(() -> waited > 40);
+        // On a busy computer there are ticks in which the physics, and so the ship, stands still
+        steps.add(() -> waited > 40 && ShipEntities.speedToWorld(ship, new Vec3d(deck).add(5, 3, 7.5), 0, 0, 0).length() > 0.1 || waited > 200);
         steps.add(() -> { cast(); return true; });
         steps.add(() -> waited > 25);
         steps.add(() -> { hookAt = inShip(hook); boatAt = inShip(boat); say(!hook.isDead && hookAt.y > 0.5 && hookAt.y < 1.5, "a fishing hook lands on deck at " + hookAt + ", the player is at " + inShip(player)); return true; });

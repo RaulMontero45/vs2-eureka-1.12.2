@@ -40,6 +40,7 @@ import org.joml.Vector3i;
 import org.joml.primitives.AABBdc;
 import org.joml.primitives.AABBic;
 import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ships.ShipDataCommon;
 import org.valkyrienskies.core.internal.ships.VsiServerShip;
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld;
 
@@ -145,6 +146,7 @@ public final class ShipBuilder {
                 CoreManager.core().newBodyTransform(place, source == null ? new Quaterniond() : new Quaterniond(source.getTransform().getShipToWorldRotation()),
                     new Vector3d(newScale), center)));
         }
+        forgetOldPlace(ship);
         ship.setStatic(false);
         moved.run();
         return ship;
@@ -167,6 +169,7 @@ public final class ShipBuilder {
             on == null ? new Vector3d() : new Vector3d(on.getVelocity()), on == null ? new Vector3d() : new Vector3d(on.getAngularVelocity()),
             CoreManager.core().newBodyTransform(place, on == null ? new Quaterniond() : new Quaterniond(on.getTransform().getShipToWorldRotation()),
                 new Vector3d(1), new Vector3d(ship.getInertiaData().getCenterOfMass()))));
+        forgetOldPlace(ship);
         ship.setStatic(false);
         return pos;
     }
@@ -178,6 +181,15 @@ public final class ShipBuilder {
      */
     public static Vector3i home(ServerShip ship) {
         return ship.getChunkClaim().getCenterBlockCoordinates(ShipServer.Y_RANGE, new Vector3i()).add(HALF_REGION + HALF_CHUNK, 0, HALF_REGION + HALF_CHUNK);
+    }
+
+    /**
+     * The core made the ship for the middle of its place. Whoever stands on it is carried by the difference to the tick before, which would be the
+     * way from there to {@link #home}.
+     */
+    private static void forgetOldPlace(ServerShip ship) {
+        if (ship instanceof ShipDataCommon data) data.updatePrevTickShipTransform();
+        else VS2Port.LOGGER.error("The core's ships are not what this version expects: {}", ship.getClass());
     }
 
     private static void checkSize(BlockPos size, int most) {

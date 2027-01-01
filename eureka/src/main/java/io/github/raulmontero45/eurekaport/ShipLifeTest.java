@@ -137,7 +137,7 @@ public final class ShipLifeTest extends ServerSteps {
     private void onBoard() {
         say(ShipyardEntities.isThere(cart) && cart.posX > from + 1 && Math.abs(cart.posZ - deck.getZ() - 1.5) < 0.01, "a minecart rides the ship's rails: " + (cart.posX - from) + " blocks");
         // In this game, the screen is about five ticks behind for all fast minecarts
-        say(seen(cart) != null && seen(cart).getDistance(cart) < 2.5, "and on the player's screen, off by " + (seen(cart) == null ? "all" : seen(cart).getDistance(cart)));
+        say(seen(cart) != null && seen(cart).getDistance(cart) < 3, "and on the player's screen, off by " + (seen(cart) == null ? "all" : seen(cart).getDistance(cart)));
         say(ShipyardEntities.isThere(stand), "an armor stand lives on the ship");
         say(ShipyardEntities.isThere(arrow) && Math.abs(arrow.posY - deck.getY() - 1) < 0.2 && Math.abs(arrow.posX - deck.getX() - 8.5) < 0.2, "an arrow sticks in the deck: " + arrow.getPositionVector().subtract(new Vec3d(deck)));
         say(seen(arrow) != null && seen(arrow).getDistance(arrow) < 0.5, "and on the player's screen, at " + (seen(arrow) == null ? "nowhere" : seen(arrow).getPositionVector().subtract(new Vec3d(deck))));

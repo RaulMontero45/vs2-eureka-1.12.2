@@ -217,6 +217,18 @@ public final class LongTest extends ServerSteps {
         double process = ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getCommittedVirtualMemorySize() / 1048576.0;
         minutes.add(new double[] {heap, process, tickTime()});
         VS2Port.LOGGER.info(String.format(java.util.Locale.ROOT, "[long test] MINUTE %d: heap %.0f MB, process %.0f MB, %.1f ms per tick, %d fps, %d ships, %d entities, made %d, landed %d", minutes.size(), heap, process, tickTime(), Minecraft.getDebugFPS(), all().size(), world.loadedEntityList.size(), made, landed));
+        if (minutes.size() % 10 == 5) histogram();
+    }
+
+    /** What fills the memory. */
+    private static void histogram() {
+        try {
+            Object text = ManagementFactory.getPlatformMBeanServer().invoke(new javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"), "gcClassHistogram",
+                new Object[] {new String[0]}, new String[] {String[].class.getName()});
+            VS2Port.LOGGER.info("[long test] MEMORY\n{}", text.toString().lines().limit(60).collect(java.util.stream.Collectors.joining("\n")));
+        } catch (javax.management.JMException e) {
+            VS2Port.LOGGER.warn("No list of the memory", e);
+        }
     }
 
     private static double[] mean(List<double[]> some) {
