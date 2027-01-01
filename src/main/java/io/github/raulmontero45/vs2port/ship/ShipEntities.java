@@ -1,6 +1,8 @@
 package io.github.raulmontero45.vs2port.ship;
 
 import net.minecraft.entity.projectile.EntityFireball;
+import net.minecraft.entity.projectile.EntityFishHook;
+import net.minecraft.entity.projectile.EntityLlamaSpit;
 import io.github.raulmontero45.vs2port.CoreManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityFallingBlock;
@@ -97,7 +99,8 @@ public final class ShipEntities {
     /** What someone shoots or throws on a moving ship also has the ship's speed. From VS2's thrown_velocity. */
     private static void shootFromShip(World world, Entity entity) {
         Entity owner = entity instanceof EntityArrow ? ((EntityArrow) entity).shootingEntity : entity instanceof EntityThrowable ? ((EntityThrowable) entity).getThrower()
-            : entity instanceof EntityFireball ? ((EntityFireball) entity).shootingEntity : null;
+            : entity instanceof EntityFireball ? ((EntityFireball) entity).shootingEntity : entity instanceof EntityFishHook ? ((EntityFishHook) entity).getAngler()
+            : entity instanceof EntityLlamaSpit ? ((EntityLlamaSpit) entity).owner : null;
         Long id = world.isRemote || owner == null ? null : ShipRider.shipOf(owner);
         Ship ship = id == null || Ships.of(world) == null ? null : Ships.of(world).getById(id);
         if (ship == null) return;

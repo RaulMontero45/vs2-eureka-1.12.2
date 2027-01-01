@@ -3,12 +3,15 @@ package io.github.raulmontero45.eurekaport;
 import io.github.raulmontero45.vs2port.CoreManager;
 import io.github.raulmontero45.vs2port.api.ShipApi;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockDoor.EnumDoorHalf;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIMoveIndoors;
+import net.minecraft.entity.ai.EntityAIOpenDoor;
 import net.minecraft.entity.ai.EntityAIRestrictOpenDoor;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.monster.EntityZombie;
@@ -23,6 +26,8 @@ import net.minecraft.village.Village;
 import net.minecraft.village.VillageDoorInfo;
 import net.minecraft.village.VillageSiege;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.ServerShip;
@@ -41,6 +46,7 @@ public final class VillageTest extends ServerSteps {
     private BlockPos deck;
     private Village village;
     private EntityVillager first;
+    private boolean opened;
 
     public VillageTest() {
         super("village test");
@@ -67,6 +73,20 @@ public final class VillageTest extends ServerSteps {
         steps.add(() -> waited > 5 && !world.isDaytime());
         steps.add(() -> { siege(); return true; });
         steps.add(() -> { indoors(); return true; });
+        steps.add(() -> { place(); return true; });
+        // Nobody starts to walk before they stand
+        steps.add(() -> waited > 10 && first.onGround || waited > 60);
+        steps.add(() -> { walk(); return true; });
+        steps.add(() -> {
+            opened |= doorsOpen() > 0;
+            return waited > 200 || waited > 10 && ShipApi.toShip(ship, first.getPositionVector()).z - deck.getZ() > 7.5 && doorsOpen() == 0;
+        });
+        steps.add(() -> {
+            Vec3d at = ShipApi.toShip(ship, first.getPositionVector()).subtract(new Vec3d(deck));
+            say(opened && at.z > 7 && at.y > 0.9, "a villager opens a door on the ship and goes in, to " + at + (opened ? "" : ", but no door opened"));
+            say(doorsOpen() == 0, "and closes it behind them: " + doorsOpen() + " open");
+            return true;
+        });
         steps.add(() -> { portal(); return true; });
         steps.add(() -> {
             for (Entity one : world.getEntitiesWithinAABB(EntityZombie.class, player.getEntityBoundingBox().grow(80))) one.setDead();
@@ -82,8 +102,25 @@ public final class VillageTest extends ServerSteps {
         world.setBlockState(pos.up(), door.withProperty(BlockDoor.HALF, EnumDoorHalf.UPPER), 2);
     }
 
+    /** Lights it once, not for every block, which would take most of a minute. */
+    private void floor(BlockPos from, BlockPos to) {
+        Set<Chunk> chunks = new HashSet<>();
+        for (BlockPos pos : BlockPos.getAllInBox(from, to)) {
+            Chunk chunk = world.getChunk(pos);
+            ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
+            int section = pos.getY() >> 4;
+            if (sections[section] == Chunk.NULL_BLOCK_STORAGE) sections[section] = new ExtendedBlockStorage(section << 4, true);
+            sections[section].set(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, Blocks.STONE.getDefaultState());
+            chunks.add(chunk);
+        }
+        for (Chunk chunk : chunks) {
+            chunk.generateSkylightMap();
+            chunk.markDirty();
+        }
+    }
+
     private void build() {
-        for (BlockPos pos : BlockPos.getAllInBox(AT.add(-34, -3, -40), AT.add(LENGTH + 34, -3, 50))) world.setBlockState(pos, Blocks.STONE.getDefaultState(), 2);
+        floor(AT.add(-34, -3, -40), AT.add(LENGTH + 34, -3, 50));
         List<BlockPos> all = new ArrayList<>();
         for (BlockPos pos : BlockPos.getAllInBox(AT, AT.add(LENGTH - 1, 0, WIDTH - 1))) all.add(pos.toImmutable());
         // The roof, held up at its end
@@ -181,6 +218,27 @@ public final class VillageTest extends ServerSteps {
         say(inside && Math.abs(there.posX - at.x / 8) < 150 && Math.abs(there.posZ - at.z / 8) < 150, "and gets to a portal in the nether: "
             + (there == null ? null : there.getPositionVector() + " in " + there.dimension) + ", expected near " + at.x / 8 + " " + at.z / 8 + ", the old one was at " + pig.getPositionVector());
         if (there != null) there.setDead();
+    }
+
+    /** In front of a door. */
+    private void place() {
+        for (Entity one : made) if (one != first) one.setDead();
+        for (Entity one : world.getEntitiesWithinAABB(EntityZombie.class, player.getEntityBoundingBox().grow(80))) one.setDead();
+        Vec3d from = ShipApi.toWorld(ship, new Vec3d(deck).add(12.5, 1.05, 2.5));
+        first.setPosition(from.x, from.y, from.z);
+    }
+
+    /** Into the house behind it. */
+    private void walk() {
+        Vec3d to = ShipApi.toWorld(ship, new Vec3d(deck).add(12.5, 1.05, 8.5));
+        first.tasks.addTask(1, new EntityAIOpenDoor(first, true));
+        say(first.getNavigator().tryMoveToXYZ(to.x, to.y, to.z, 0.6), "a villager finds the way into a house on the ship");
+    }
+
+    private int doorsOpen() {
+        int open = 0;
+        for (int i = 0; i < DOORS; i++) if (BlockDoor.isOpen(world, deck.add(i + 1, 1, 5))) open++;
+        return open;
     }
 
     private void indoors() {

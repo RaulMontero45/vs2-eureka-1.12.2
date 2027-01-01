@@ -206,7 +206,14 @@ translated from the VS2 class for the same feature:
   and draw them. `WorldMixin` lets searches in the world find them, and `EntityMixin` moves a minecart that runs off the
   ship into the world.
 - `EntityArrowMixin`: an arrow that hits a ship moves to the shipyard, and back when its block is gone. With
-  `EntityThrowableMixin` and `ProjectileHelperMixin`, shots hit what lives on ships.
+  `EntityThrowableMixin`, `ProjectileHelperMixin` and `EntityLlamaSpitMixin`, shots hit what lives on ships.
+- `EntityFishHookMixin`: fishing hooks catch what lives on ships. VS2 puts hooks in the shipyard too. Here they stay in the
+  world and the ship carries them, because this version of the game draws the line from the hook straight to the player.
+- `ShipMachines`, `TileEntityPistonMixin`, `TileEntityShulkerBoxMixin`: pistons and shulker boxes push who stands on the ship.
+  VS2 has nothing for this, and its pistons don't push anyone. But in 1.12.2 a shulker box pushes by the distance between its
+  place and the entity's, which is millions of blocks, and the game froze. When a player's game stutters, `WorldClientMixin`
+  plays the rest of a piston's push before the moved block arrives, or the block would appear around the player.
+- `EntityAIDoorInteractMixin`: villagers open doors on ships and zombies break them. `BlockCauldronMixin`: cauldrons put out fire.
 - `SealedAir`, used by `EntityMixin`, `client.ActiveRenderInfoMixin` and `client.BlockLiquidMixin`: closed rooms stay dry if the
   settings say so. The core searches for these rooms, but with its `enableWorldConnectivity` off it ignores single block
   changes, also on ships. `ChangedSections` therefore forces it to look at the changed sections again, once per tick.

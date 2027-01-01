@@ -152,6 +152,9 @@ Different on purpose:
 - The Area Assembler takes at most 256 blocks on each side, because more can stop the game. VS2 has no limit.
 - A chair only works on ships. In VS2 you can also sit on one that stands on the ground.
 - `/vs2` is an addition. VS2 has no command that makes ships or turns them back.
+- Pistons on ships push who stands there. In VS2 they don't.
+- Villagers open doors on ships, and zombies can break them. In VS2 they can't.
+- Fishing hooks that hit a ship stay in the world and the ship carries them. VS2 puts them among the ship's blocks.
 - Pigs and other mobs find the way around walls on turned ships a bit more often than in VS2.
 - VS2's tags don't exist in 1.12.2. For blocks of other mods, the kind of block and the ore dictionary decide which of VS2's weights
   they get, or else VS2's default of 1000 kg. You can set your own, see [Block weights](docs/internals.md#block-weights).
@@ -168,7 +171,6 @@ Different on purpose:
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.
 - Turning a very big ship back into blocks high above the ground can freeze the game for a few seconds.
-- Villagers have homes on ships, but mobs can't open doors there. VS2 doesn't change that either.
 - Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned by 15 degrees or more, most of
   them get stuck at walls instead of walking around. VS2 looks for the way in the same manner.
 
