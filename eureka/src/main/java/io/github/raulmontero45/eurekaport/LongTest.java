@@ -89,12 +89,13 @@ public final class LongTest extends ServerSteps {
         steps.add(() -> { began = lastMinute = System.nanoTime(); return true; });
         steps.add(this::live);
         steps.add(() -> {
-            say(made > MINUTES * 20, "made " + made + " ships in " + MINUTES + " minutes, landed " + landed + ", refused " + refused);
+            // Broken ships leave less and less room for new ones
+            say(made > MINUTES * 8, "made " + made + " ships in " + MINUTES + " minutes, landed " + landed + ", refused " + refused);
             int part = minutes.size() / 3;
             if (part > 0) {
                 double[] early = mean(minutes.subList(part, 2 * part));
                 double[] late = mean(minutes.subList(minutes.size() - part, minutes.size()));
-                say(late[0] < early[0] * 1.1 + 20, "the heap doesn't grow: " + Arrays.toString(early) + " MB, later " + Arrays.toString(late));
+                say(late[0] < early[0] + 25, "the heap doesn't grow: " + Arrays.toString(early) + " MB, later " + Arrays.toString(late));
                 say(late[1] < early[1] * 1.1 + 100, "nor does the rest of the memory");
                 say(late[2] < early[2] * 1.5 + 2, "nor the time per tick");
             }

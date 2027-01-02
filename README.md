@@ -176,6 +176,8 @@ Different on purpose:
 - Item frames and paintings fall off when blocks become a ship, or a ship becomes blocks. VS2 doesn't move them either.
 - With dry hulls turned on, water around the ship is still drawn inside, but it doesn't wet, drown or carry you there.
   VS2 doesn't hide it either.
+- With `enableConnectivity` turned on, the game slowly uses more memory the more ships are made and broken, until the world is closed. That is
+  inside vs-core, which never forgets the blocks of ships that are gone. It is off by default.
 - Turning a very big ship back into blocks high above the ground can freeze the game for a few seconds.
 - Mobs see a ship as if its blocks were in line with the world's. On a ship that is turned by 15 degrees or more, most of
   them get stuck at walls instead of walking around. VS2 looks for the way in the same manner.
