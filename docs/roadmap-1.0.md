@@ -17,10 +17,11 @@ with the ports, and from reading the ports' own code for what can go wrong. 1.0 
 - [x] Riding horses, pigs and boats on ships on a server
 - [x] A ship that disappears under a minecart rider
 - [x] Item frames and minecarts on ships stay visible after dying
+- [x] New item frames on ships show up, however many ships with frames are gone
 - [x] Changing the dimension while a ship is being made
 - [x] Leaving the helm of a fast ship
 - [x] Waking up in a bed on a ship at any height
-- [ ] An addon's error, or an addon's strange numbers, don't stop the physics or the server *(written, tested with errors)*
+- [x] An addon's error, or an addon's strange numbers, don't stop the physics or the server
 - [x] The first player who joins an opened world isn't sent away
 
 ## Like the originals
@@ -28,8 +29,8 @@ with the ports, and from reading the ports' own code for what can go wrong. 1.0 
 - [x] Beds, crystals and other explosions on ships hurt and push too
 - [x] The camera behind the helm shows the whole ship
 - [x] Who sits on a tilted ship tilts with it
-- [ ] Far parts of big ships aren't cut off, and far chests and frames aren't drawn *(written, its own test is missing)*
-- [ ] Rain splashes and sounds on decks *(written, tested that rain finds the deck)*
+- [x] Far parts of big ships aren't cut off, and far chests and frames aren't drawn
+- [x] Rain splashes and sounds on decks
 - [x] Weights of balloons, and fluids of other mods
 - [x] Anchors and ballast drop when broken by hand, every projectile pops balloons
 - [x] A setting for blocks that never become part of a ship

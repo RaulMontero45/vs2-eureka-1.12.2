@@ -5,6 +5,7 @@ import net.minecraftforge.fluids.BlockFluidBase;
 import net.minecraftforge.fluids.IFluidBlock;
 import net.minecraftforge.fluids.Fluid;
 import io.github.raulmontero45.vs2port.VS2Config;
+import io.github.raulmontero45.vs2port.VS2Port;
 import io.github.raulmontero45.vs2port.api.BlockStateRegistry;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -84,7 +85,7 @@ public final class BlockPhysics {
                 boolean byState = chosen == null && BY_STATE.containsKey(block);
                 if (chosen == null) chosen = BY_BLOCK.get(block);
                 if (chosen == null) chosen = builtIn.find(state);
-                BlockWeights.Weight weight = chosen != null ? chosen : unknown;
+                BlockWeights.Weight weight = sensible(state, chosen != null ? chosen : unknown, byState ? BY_STATE.get(block) : null, unknown);
                 if (state.getMaterial().isLiquid()) {
                     boolean lava = state.getMaterial() == Material.LAVA;
                     int top = liquidTop(state);
@@ -98,7 +99,7 @@ public final class BlockPhysics {
                     List<AABBic> boxes = weight.noCollision() ? List.of() : boxes(state);
                     states.put(state, distinct.computeIfAbsent(List.of(boxes, weight.friction(), weight.elasticity()),
                         key -> solid(boxes, weight)));
-                    masses.put(state, byState ? BY_STATE.get(block).applyAsDouble(state) : weight.mass());
+                    masses.put(state, weight.mass());
                 }
             }
         }
@@ -115,6 +116,25 @@ public final class BlockPhysics {
             infos.put(state, new Info(core.getBlockTypes().getType(vsState), masses.get(state))));
         air = new Info(core.getBlockTypes().getAir(), 0);
     }
+
+    /** One wrong number here would reach every ship with this block, and the core doesn't check them. */
+    private static BlockWeights.Weight sensible(IBlockState state, BlockWeights.Weight weight, ToDoubleFunction<IBlockState> byState, BlockWeights.Weight usual) {
+        double mass = weight.mass();
+        if (byState != null) try {
+            mass = byState.applyAsDouble(state);
+        } catch (RuntimeException | LinkageError e) {
+            VS2Port.LOGGER.error("The mod that decides the weight of {} failed", state, e);
+            mass = usual.mass();
+        }
+        BlockWeights.Weight right = new BlockWeights.Weight(isSensible(mass) ? mass : usual.mass(), isSensible(weight.friction()) ? weight.friction() : usual.friction(),
+            isSensible(weight.elasticity()) ? weight.elasticity() : usual.elasticity(), weight.noCollision());
+        if (!isSensible(mass) || !isSensible(weight.friction()) || !isSensible(weight.elasticity())) {
+            VS2Port.LOGGER.error("{} can't weigh {} kg with a friction of {} and an elasticity of {}, so it gets {}", state, mass, weight.friction(), weight.elasticity(), right);
+        }
+        return right;
+    }
+
+    private static boolean isSensible(double value) { return Double.isFinite(value) && value >= 0; }
 
     public static void onRegister(Consumer<BlockStateRegistry> listener) { LISTENERS.add(listener); }
 

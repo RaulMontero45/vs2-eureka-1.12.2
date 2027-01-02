@@ -91,6 +91,7 @@
     "client.RenderLivingMixin",
     "client.RenderManagerMixin",
     "client.SoundManagerMixin",
+    "client.WorldClientAccessor",
     "client.WorldClientMixin"
   ],
   "injectors": {
