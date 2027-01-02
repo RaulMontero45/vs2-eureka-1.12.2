@@ -261,6 +261,11 @@ public final class TwoPlayersTest implements AutoTest.Step {
                 return next();
             case 8:
                 hold(mc.gameSettings.keyBindSneak, ticks < 15);
+                // The guest sits down right here, and players who are in each other push each other away, which would look like a slip
+                if (ticks == 40 && !mc.player.isRiding()) {
+                    Vec3d aside = ShipApi.toWorld(ship, new Vec3d(helm).add(0.5, 0.01, 2.6));
+                    mc.player.setPosition(aside.x, aside.y, aside.z);
+                }
                 if (ticks < 80) return null;
                 if (mc.player.isRiding()) return end("the host could not get up");
                 from = at;
